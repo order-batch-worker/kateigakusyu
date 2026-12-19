@@ -1,0 +1,1615 @@
+/* V14_PARK_CORE_START */
+(function () {
+  "use strict";
+  if (typeof window === "undefined") return;
+  var SL = (window.SL = window.SL || {});
+  if (SL.V14StudyPark && SL.V14StudyPark._ver === 1) return;
+
+  var STORE_KEY = "sl_v14_study_park_v1";
+  var STYLE_ID = "v14-study-park-style";
+  var BTN_ID = "v14-study-park-btn";
+  var MODAL_ID = "v14-study-park-modal";
+
+  // 曜日別ごほうびデー（0=日..6=土）
+  var DAY_BONUSES = [
+    { day: 0, title: "日曜：パーク経験値2倍デー", expMult: 2, ptMult: 1.0 },
+    { day: 1, title: "月曜：スライドパズルごほうびデー", expMult: 1, ptMult: 1.2, game: "slide" },
+    { day: 2, title: "火曜：記憶の星めぐりごほうびデー", expMult: 1, ptMult: 1.2, game: "memory" },
+    { day: 3, title: "水曜：ライトアウトごほうびデー", expMult: 1, ptMult: 1.2, game: "lights" },
+    { day: 4, title: "木曜：カラー推理ごほうびデー", expMult: 1, ptMult: 1.2, game: "code" },
+    { day: 5, title: "金曜：星音メモリー＆数理デー", expMult: 1, ptMult: 1.2, game: "simon" },
+    { day: 6, title: "土曜：お庭づくり＆全種目+10%デー", expMult: 1.5, ptMult: 1.1 }
+  ];
+
+  // 12ヶ月季節イベント
+  var SEASON_EVENTS = [
+    { m: 1, name: "初星の学びフェスタ", icon: "🎍" },
+    { m: 2, name: "星霜の知恵カーニバル", icon: "❄️" },
+    { m: 3, name: "旅立ちの星座祭", icon: "🌸" },
+    { m: 4, name: "桜舞う星見パーク", icon: "🌺" },
+    { m: 5, name: "新緑の探究グランプリ", icon: "🌿" },
+    { m: 6, name: "雨音と虹のクリスタル広場", icon: "🌈" },
+    { m: 7, name: "七夕・銀河の星祭", icon: "🎋" },
+    { m: 8, name: "真夏の流星観察フェス", icon: "🎆" },
+    { m: 9, name: "星月夜のハーベスト祭", icon: "🌕" },
+    { m: 10, name: "星影オータム・ナイト", icon: "🎃" },
+    { m: 11, name: "深秋の大図書館フェア", icon: "🍁" },
+    { m: 12, name: "聖夜グランド・スター祭", icon: "🎄" }
+  ];
+
+  var PARK_AREAS = [
+    { no: 1, minLv: 1, name: "エリア1：星見の広場" },
+    { no: 2, minLv: 4, name: "エリア2：ひらめき回廊" },
+    { no: 3, minLv: 8, name: "エリア3：星樹の庭園" },
+    { no: 4, minLv: 13, name: "エリア4：銀河の天文台" },
+    { no: 5, minLv: 18, name: "エリア5：星王の天蓋" }
+  ];
+
+  var PARK_THEMES = [
+    { id: "star_navy", name: "星空の夜空テーマ", cost: 0, bg: "linear-gradient(145deg,#0f172a,#1e293b)" },
+    { id: "forest_mint", name: "新緑の星森テーマ", cost: 300, bg: "linear-gradient(145deg,#064e3b,#065f46)" },
+    { id: "sakura_sky", name: "春風の桜星テーマ", cost: 500, bg: "linear-gradient(145deg,#4a044e,#831843)" },
+    { id: "ocean_blue", name: "深海プラネタリウム", cost: 700, bg: "linear-gradient(145deg,#082f49,#155e75)" },
+    { id: "amber_lib", name: "黄金の大図書館", cost: 900, bg: "linear-gradient(145deg,#451a03,#78350f)" },
+    { id: "aurora_glow", name: "極光オーロラ広場", cost: 1200, bg: "linear-gradient(145deg,#0f172a,#115e59)" },
+    { id: "nebula_dream", name: "星雲ドリームテーマ", cost: 1600, bg: "linear-gradient(145deg,#2e1065,#4c1d95)" },
+    { id: "sunset_hill", name: "夕焼けの星見丘", cost: 2000, bg: "linear-gradient(145deg,#7c2d12,#9a3412)" },
+    { id: "lunar_silver", name: "白銀の満月庭園", cost: 2500, bg: "linear-gradient(145deg,#1e293b,#475569)" },
+    { id: "crystal_ice", name: "氷晶の星座ドーム", cost: 3200, bg: "linear-gradient(145deg,#172554,#1d4ed8)" },
+    { id: "rainbow_neb", name: "虹色スターリウム", cost: 4000, bg: "linear-gradient(145deg,#312e81,#0f766e)" },
+    { id: "star_king", name: "星王の天蓋・極", cost: 5500, bg: "linear-gradient(145deg,#1e1b4b,#713f12)", minLv: 10 }
+  ];
+
+  // 100の健全なチャレンジ実績（10分野×各10段階＝100種）
+  function build100Achievements() {
+    var list = [], idNo = 1;
+    var defs = [
+      { cat: "スライドパズル", key: "slideClears", unit: "回", targets: [1, 3, 8, 18, 35, 60, 100, 160, 240, 365], label: "スライドクリア" },
+      { cat: "記憶の星めぐり", key: "memoryClears", unit: "回", targets: [1, 3, 8, 18, 35, 60, 100, 160, 240, 365], label: "ペアマッチ達成" },
+      { cat: "ライトアウト", key: "lightsClears", unit: "回", targets: [1, 3, 8, 18, 35, 60, 100, 160, 240, 365], label: "全消灯クリア" },
+      { cat: "カラー推理", key: "codeClears", unit: "回", targets: [1, 3, 8, 18, 35, 60, 100, 160, 240, 365], label: "推理成功" },
+      { cat: "星音メモリー", key: "simonBest", unit: "連鎖", targets: [3, 5, 7, 9, 11, 13, 15, 18, 22, 26], label: "記憶記録" },
+      { cat: "メイク10数理", key: "mathClears", unit: "問", targets: [1, 5, 12, 25, 50, 90, 150, 230, 350, 500], label: "数理パズル正解" },
+      { cat: "星のお庭づくり", key: "gardenItems", unit: "個", targets: [1, 3, 6, 10, 15, 20, 24, 32, 42, 60], label: "お庭デコ設置" },
+      { cat: "デイリー挑戦", key: "dailyClears", unit: "日", targets: [1, 3, 7, 14, 30, 60, 100, 180, 270, 365], label: "デイリー達成" },
+      { cat: "累計スター", key: "totalEarned", unit: "pt", targets: [150, 600, 1800, 5000, 12000, 30000, 70000, 150000, 300000, 500000], label: "累計獲得スター" },
+      { cat: "探究ノート提出", key: "noteCount", unit: "回", targets: [1, 3, 7, 15, 30, 60, 100, 180, 300, 500], label: "探究ノート提出" }
+    ];
+    for (var i = 0; i < defs.length; i++) {
+      var d = defs[i];
+      for (var t = 0; t < d.targets.length; t++) {
+        list.push({
+          id: "pach_" + ("000" + idNo).slice(-3),
+          no: idNo,
+          cat: d.cat,
+          key: d.key,
+          target: d.targets[t],
+          reward: 25 + t * 35,
+          name: d.label + " " + d.targets[t] + d.unit
+        });
+        idNo++;
+      }
+    }
+    return list;
+  }
+  var ACHIEVEMENTS_100 = build100Achievements();
+
+  function defaultParkData() {
+    return {
+      points: 0,
+      parkExp: 0,
+      gifts: { hintTicket: 1, starSeed: 1, goldenBadge: 0 },
+      stats: {
+        slideClears: 0, memoryClears: 0, lightsClears: 0, codeClears: 0,
+        simonBest: 0, mathClears: 0, gardenItems: 0, dailyClears: 0,
+        totalEarned: 0, noteCount: 0, bestNoteRank: 0, dailyBestScore: 0, dailyLastDate: "",
+        clearedGames: {}
+      },
+      garden: new Array(24).fill(""),
+      ownedDecos: { "🌱": true, "🌸": true, "⭐": true },
+      unlockedAch: {},
+      ownedThemes: { star_navy: true },
+      activeTheme: "star_navy",
+      seasonVisited: {}
+    };
+  }
+
+  var parkData = defaultParkData();
+
+  function loadParkData() {
+    try {
+      var st = SL.State && typeof SL.State.get === "function" ? SL.State.get() : null;
+      if (st && st.v14StudyPark && typeof st.v14StudyPark === "object") {
+        parkData = Object.assign(defaultParkData(), st.v14StudyPark);
+        parkData.gifts = Object.assign(defaultParkData().gifts, st.v14StudyPark.gifts || {});
+        parkData.stats = Object.assign(defaultParkData().stats, st.v14StudyPark.stats || {});
+        parkData.stats.clearedGames = Object.assign({}, (st.v14StudyPark.stats && st.v14StudyPark.stats.clearedGames) || {});
+        if (!Array.isArray(parkData.garden) || parkData.garden.length !== 24) parkData.garden = new Array(24).fill("");
+        return parkData;
+      }
+    } catch (_) {}
+    try {
+      if (typeof localStorage !== "undefined") {
+        var raw = localStorage.getItem(STORE_KEY);
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          parkData = Object.assign(defaultParkData(), parsed);
+          parkData.gifts = Object.assign(defaultParkData().gifts, parsed.gifts || {});
+          parkData.stats = Object.assign(defaultParkData().stats, parsed.stats || {});
+          parkData.stats.clearedGames = Object.assign({}, (parsed.stats && parsed.stats.clearedGames) || {});
+          if (!Array.isArray(parkData.garden) || parkData.garden.length !== 24) parkData.garden = new Array(24).fill("");
+        }
+      }
+    } catch (_) {}
+    return parkData;
+  }
+
+  function saveParkData() {
+    // 家庭学習の個人情報・内容・根拠は一切ここへ保存しない
+    try {
+      var st = SL.State && typeof SL.State.get === "function" ? SL.State.get() : null;
+      if (st) {
+        st.v14StudyPark = JSON.parse(JSON.stringify(parkData));
+        if (SL.State.markDirty) SL.State.markDirty();
+      }
+    } catch (_) {}
+    try { if (typeof localStorage !== "undefined") localStorage.setItem(STORE_KEY, JSON.stringify(parkData)); } catch (_) {}
+  }
+
+  function getParkLevel() {
+    var exp = Math.max(0, Number(parkData.parkExp) || 0);
+    var lv = 1, need = 0;
+    for (var i = 2; i <= 20; i++) {
+      need += Math.round(100 * Math.pow(i - 1, 1.3));
+      if (exp >= need) lv = i; else break;
+    }
+    return lv;
+  }
+
+  function getCurrentArea() {
+    var lv = getParkLevel(), area = PARK_AREAS[0];
+    for (var i = 0; i < PARK_AREAS.length; i++) if (lv >= PARK_AREAS[i].minLv) area = PARK_AREAS[i];
+    return area;
+  }
+
+  function getTodayBonus() { return DAY_BONUSES[new Date().getDay()] || DAY_BONUSES[0]; }
+  function getSeasonEvent() { return SEASON_EVENTS[new Date().getMonth()] || SEASON_EVENTS[0]; }
+  function playSE(name) { try { if (SL.Audio && typeof SL.Audio.playSE === "function") SL.Audio.playSE(name); } catch (_) {} }
+
+  function checkAchievements() {
+    var newly = [];
+    for (var i = 0; i < ACHIEVEMENTS_100.length; i++) {
+      var a = ACHIEVEMENTS_100[i];
+      if (parkData.unlockedAch[a.id]) continue;
+      if (Number(parkData.stats[a.key] || 0) >= a.target) {
+        parkData.unlockedAch[a.id] = Date.now();
+        parkData.points += a.reward;
+        newly.push(a);
+      }
+    }
+    if (newly.length) saveParkData();
+    return newly;
+  }
+
+  function addPoints(delta, opts) {
+    var o = opts || {};
+    var bonus = getTodayBonus();
+    var mult = (o.gameId && bonus.game === o.gameId) ? bonus.ptMult : (bonus.game ? 1.0 : bonus.ptMult);
+    var synPtMult = (o.fromGame && SL.StudySynergy && SL.StudySynergy.getParkPtMult) ? SL.StudySynergy.getParkPtMult() : 1;
+    var synExpMult = (SL.StudySynergy && SL.StudySynergy.getParkExpMult) ? SL.StudySynergy.getParkExpMult() : 1;
+    var d = Math.round((Number(delta) || 0) * (o.fromGame ? (mult * synPtMult) : 1));
+    parkData.points = Math.max(0, parkData.points + d);
+    if (d > 0) parkData.stats.totalEarned = (parkData.stats.totalEarned || 0) + d;
+    if (o.exp && o.exp > 0) parkData.parkExp = (parkData.parkExp || 0) + Math.round(o.exp * (bonus.expMult || 1) * synExpMult);
+    var trackGameId = o.gameId || (o.statKey === "dailyClears" ? "daily" : (o.statKey === "gardenItems" ? "garden" : ""));
+    if (trackGameId) {
+      parkData.stats.clearedGames = parkData.stats.clearedGames || {};
+      parkData.stats.clearedGames[trackGameId] = (parkData.stats.clearedGames[trackGameId] || 0) + 1;
+    }
+    if (o.statKey) {
+      if (o.statMode === "max") parkData.stats[o.statKey] = Math.max(Number(parkData.stats[o.statKey] || 0), Number(o.statVal || 0));
+      else parkData.stats[o.statKey] = (parkData.stats[o.statKey] || 0) + (o.statInc || 1);
+    }
+    var newly = checkAchievements();
+    saveParkData();
+    refreshHeader();
+    return { points: parkData.points, actualDelta: d, newly: newly };
+  }
+
+  function spendPoints(cost) {
+    var c = Math.max(0, Math.round(Number(cost) || 0));
+    if (c <= 0) return true;
+    if (parkData.points < c) return false;
+    parkData.points -= c;
+    saveParkData();
+    refreshHeader();
+    return true;
+  }
+
+  function addGifts(gObj) {
+    if (!gObj) return;
+    Object.keys(gObj).forEach(function (k) {
+      var v = Math.round(Number(gObj[k]) || 0);
+      if (v > 0) parkData.gifts[k] = (parkData.gifts[k] || 0) + v;
+    });
+    saveParkData();
+  }
+
+  function consumeGift(key) {
+    if ((parkData.gifts[key] || 0) <= 0) return false;
+    parkData.gifts[key]--;
+    saveParkData();
+    refreshHeader();
+    return true;
+  }
+
+  var STUDY_EXCLUSIVE_PRIZES = [
+    { id: "study_ex_1", kind: "study_key", itemName: "まなびの灯火", name: "🔑 結界秘宝：まなびの灯火", desc: "青の塔ボス結界を破る秘宝（ゲーム内スターpt・家庭学習pt・ショップ1,200Gどれでも入手可）", cost: 180 },
+    { id: "study_ex_2", kind: "study_key", itemName: "思考の羅針盤", name: "🔑 結界秘宝：思考の羅針盤", desc: "緑の塔ボス結界を破る秘宝（ゲーム内スターpt・家庭学習pt・ショップ2,400Gどれでも入手可）", cost: 360 },
+    { id: "study_ex_3", kind: "study_key", itemName: "実践の星印", name: "🔑 結界秘宝：実践の星印", desc: "黄の塔ボス結界を破る秘宝（ゲーム内スターpt・家庭学習pt・ショップ4,200Gどれでも入手可）", cost: 580 },
+    { id: "study_ex_4", kind: "study_key", itemName: "統合の星冠", name: "🔑 結界秘宝：統合の星冠", desc: "魔王ゼノ結界を破る秘宝（ゲーム内スターpt・家庭学習pt・ショップ9,000Gどれでも入手可）", cost: 900 },
+    { id: "study_ex_5", kind: "study_key", itemName: "蒼穹の真理鍵", name: "🔑 結界秘宝：蒼穹の真理鍵", desc: "S10・S13ボス結界を破る秘宝（ゲーム内スターpt・家庭学習pt・ショップ24,000Gどれでも入手可）", cost: 1350 },
+    { id: "study_ex_6", kind: "study_key", itemName: "星界の極光石", name: "🔑 結界秘宝：星界の極光石", desc: "S16・S18ボス結界を破る秘宝（ゲーム内スターpt・家庭学習pt・ショップ120,000Gどれでも入手可）", cost: 2000 },
+    { id: "study_ex_7", kind: "study_key", itemName: "創星の天啓書", name: "🔑 結界秘宝：創星の天啓書", desc: "S20真ボス結界を破る秘宝（ゲーム内スターpt・家庭学習pt・ショップ320,000Gどれでも入手可）", cost: 2800 },
+    { id: "metal_bell", kind: "item", itemName: "メタル封じのすず", name: "🔔 メタル封じのすず", desc: "メタル系モンスターの逃走を完全阻止＆装甲を弱める！", cost: 80 },
+    { id: "metal_sand", kind: "item", itemName: "銀砕きの星砂", name: "✨ 銀砕きの星砂", desc: "メタル系に6〜10の確定貫通ダメージを与える星砂！", cost: 110 },
+    { id: "metal_sword", kind: "item", itemName: "メタルキラーの剣", name: "⚔ メタルキラーの剣", desc: "攻+36。メタル系に確実ヒット＆会心率35%の対メタル武器！", cost: 420 },
+    { id: "metal_spear", kind: "item", itemName: "星銀の穿槍", name: "🔱 星銀の穿槍", desc: "攻+54。メタル系に55%で会心貫通を放つ上位対メタル武器！", cost: 750 }
+  ];
+  function hasGameItem(name) {
+    try {
+      var st = SL.State && SL.State.get && SL.State.get();
+      if (!st || !Array.isArray(st.items)) return false;
+      return st.items.some(function (it) { return it && it.name === name && (it.qty || 0) > 0; });
+    } catch (_) { return false; }
+  }
+  function buildPrizeCatalog() {
+    var prizes = STUDY_EXCLUSIVE_PRIZES.slice().concat([
+      { id: "gold_500", kind: "gold", name: "冒険資金 500G", desc: "ゲーム本編の所持金が500G増える", cost: 160, amount: 500 },
+      { id: "gold_2500", kind: "gold", name: "冒険資金 2,500G", desc: "ゲーム本編の所持金が2,500G増える", cost: 720, amount: 2500 },
+      { id: "gold_10000", kind: "gold", name: "冒険資金 10,000G", desc: "ゲーム本編の所持金が10,000G増える（後半装備向け）", cost: 2600, amount: 10000 }
+    ]);
+    try {
+      var defs = SL.State && SL.State.ITEM_DEFS ? SL.State.ITEM_DEFS : null;
+      if (defs) {
+        var keys = Object.keys(defs), added = 0;
+        for (var i = 0; i < keys.length && added < 14; i++) {
+          var nm = keys[i], d = defs[nm];
+          if (!d || d.type === "key" || /オーブ|証/.test(nm)) continue;
+          var base = Number(d.price || d.buy || 0);
+          var cost = base > 0 ? Math.max(60, Math.round(base * 0.4)) : (d.type === "elixir_all" ? 380 : 150);
+          prizes.push({ id: "item_" + i, kind: "item", itemName: nm, name: nm, desc: d.desc || "冒険で役立つアイテム", cost: cost });
+          added++;
+        }
+      }
+    } catch (_) {}
+    if (prizes.length <= 2) {
+      prizes.push(
+        { id: "item_herb", kind: "item", itemName: "特上かいふく草", desc: "HPを大きく回復する", cost: 140 },
+        { id: "item_elixir", kind: "item", itemName: "星のしずく", desc: "パーティを癒やす秘薬", cost: 360 }
+      );
+    }
+    return prizes;
+  }
+
+  function exchangePrize(prize) {
+    if (!prize) return { ok: false, msg: "景品が選ばれていません。" };
+    if (prize.kind === "theme") {
+      if (parkData.ownedThemes[prize.id]) {
+        parkData.activeTheme = prize.id; saveParkData(); applyActiveTheme();
+        return { ok: true, msg: "テーマを『" + prize.name + "』に変更しました！" };
+      }
+      if (prize.minLv && getParkLevel() < prize.minLv) return { ok: false, msg: "パークLv." + prize.minLv + "以上で解放されます。" };
+      if (!spendPoints(prize.cost)) return { ok: false, msg: "スターポイントが足りません（ミニゲーム・島・家庭学習で貯めよう！）。" };
+      parkData.ownedThemes[prize.id] = true; parkData.activeTheme = prize.id; saveParkData(); applyActiveTheme();
+      playSE("fanfare");
+      return { ok: true, msg: "『" + prize.name + "』を獲得して適用しました！" };
+    }
+    if (prize.kind === "study_key" && hasGameItem(prize.itemName || prize.name)) {
+      return { ok: false, msg: "『" + (prize.itemName || prize.name) + "』はすでに所持しています！" };
+    }
+    if (!spendPoints(prize.cost)) return { ok: false, msg: "スターポイントが足りません（ミニゲーム・実績・家庭学習で貯めるか、ショップでG購入できます）。" };
+    try {
+      if (prize.kind === "gold") {
+        if (SL.State && typeof SL.State.addGold === "function") SL.State.addGold(prize.amount);
+        else if (SL.State && typeof SL.State.get === "function") { var st = SL.State.get(); if (st) st.gold = (st.gold || 0) + prize.amount; }
+      } else if (prize.kind === "item" || prize.kind === "study_key") {
+        if (SL.State && typeof SL.State.addItem === "function") SL.State.addItem(prize.itemName || prize.name, 1);
+      }
+      if (SL.State && SL.State.markDirty) SL.State.markDirty();
+      if (SL.UI && SL.UI.updateHUD) SL.UI.updateHUD();
+    } catch (_) {}
+    playSE("fanfare");
+    return { ok: true, msg: "『" + prize.name + "』と交換しました！" };
+  }
+
+  var registeredGames = {};
+  function registerGame(id, def) { registeredGames[id] = def; }
+
+  var modalEl = null, currentTab = "note", currentGameId = "slide";
+  var lastMetrics = null, lastAttachment = null, lastNoticeResult = null, noteSubmitMode = "attach", parkCatFilter = "all", parkSearchKw = "", parkOnlyUncleared = false;
+  var profileCache = { grade: "", school: "", cls: "", num: "", name: "", elemSchool: "", jrHighSchool: "" };
+  var noteDraft = { subject: "", body: "", reflection: "", mins: "30", tags: [] };
+
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  function ensureStyles() {
+    if (typeof document === "undefined" || document.getElementById(STYLE_ID)) return;
+    var st = document.createElement("style");
+    st.id = STYLE_ID;
+    st.textContent =
+      "#" + BTN_ID + "{position:fixed;bottom:14px;right:14px;z-index:2147480500;padding:8px 14px;border-radius:999px;" +
+      "border:2px solid #38bdf8;background:linear-gradient(135deg,#0f172a,#1d4ed8);color:#fef08a;font-weight:700;" +
+      "font-size:13px;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.45);display:flex;align-items:center;gap:6px;}" +
+      "#" + BTN_ID + ":hover{transform:translateY(-1px);filter:brightness(1.1);}" +
+      "#" + BTN_ID + ":not(.v14-battle-hidden){display:inline-flex!important;align-items:center;gap:6px;}" +
+      "#" + BTN_ID + ".v14-locked{opacity:.42;pointer-events:none;}" +
+      "#" + BTN_ID + ".v14-battle-hidden{display:none!important;}" +
+      "#" + MODAL_ID + "{position:fixed;inset:0;z-index:2147481500;background:rgba(2,6,23,.84);display:none;align-items:center;justify-content:center;padding:10px;box-sizing:border-box;}" +
+      "#" + MODAL_ID + ".open{display:flex;}" +
+      ".v14-pk-box{width:min(980px,98vw);max-height:94vh;display:flex;flex-direction:column;border-radius:16px;border:2px solid #38bdf8;color:#f8fafc;overflow:hidden;box-shadow:0 16px 50px rgba(0,0,0,.65);font-family:system-ui,-apple-system,sans-serif;}" +
+      ".v14-pk-head{padding:10px 14px;background:rgba(15,23,42,.92);border-bottom:1px solid rgba(56,189,248,.35);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;}" +
+      ".v14-pk-tabs{display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px;background:rgba(15,23,42,.75);border-bottom:1px solid rgba(148,163,184,.25);}" +
+      ".v14-pk-tab{padding:6px 12px;border-radius:8px;border:1px solid rgba(148,163,184,.4);background:#1e293b;color:#e2e8f0;cursor:pointer;font-size:12.5px;font-weight:700;}" +
+      ".v14-pk-tab.active{background:linear-gradient(135deg,#0284c7,#38bdf8);color:#0f172a;border-color:#bae6fd;}" +
+      ".v14-pk-body{padding:12px 14px;overflow-y:auto;flex:1;}" +
+      ".v14-pk-card{background:rgba(15,23,42,.72);border:1px solid rgba(148,163,184,.28);border-radius:12px;padding:12px;margin-bottom:10px;}" +
+      ".v14-pk-btn{padding:7px 12px;border-radius:8px;border:1px solid #38bdf8;background:linear-gradient(135deg,#0369a1,#0284c7);color:#fff;font-weight:700;cursor:pointer;font-size:13px;}" +
+      ".v14-pk-btn:disabled{opacity:.45;cursor:not-allowed;}" +
+      ".v14-pk-btn.sec{background:#1e293b;border-color:#64748b;color:#e2e8f0;}" +
+      ".v14-pk-input,.v14-pk-select,.v14-pk-textarea{width:100%;box-sizing:border-box;padding:7px 9px;border-radius:7px;border:1px solid #475569;background:#0f172a;color:#f8fafc;font-size:13px;}" +
+      ".v14-pk-grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;}" +
+      ".v14-pk-grid4{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;}" +
+      ".v14-pk-pill{display:inline-block;padding:3px 8px;border-radius:999px;font-size:11.5px;font-weight:700;background:rgba(56,189,248,.18);color:#bae6fd;border:1px solid rgba(56,189,248,.45);}" +
+      ".v14-pk-bar-bg{height:8px;border-radius:99px;background:#334155;overflow:hidden;margin-top:4px;}" +
+      ".v14-pk-bar-fg{height:100%;background:linear-gradient(90deg,#38bdf8,#4ade80);}" +
+      ".v14-pk-ev-box{background:rgba(30,58,138,.42);border:2px solid #60a5fa;border-radius:12px;padding:12px;margin-top:10px;}" +
+      ".v14-pk-adv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:8px;margin-top:10px;}" +
+      ".v14-pk-adv1{padding:9px 11px;border-radius:9px;background:rgba(250,204,21,.15);border:1px solid rgba(250,204,21,.5);font-size:12.5px;color:#fef9c3;line-height:1.5;}" +
+      ".v14-pk-adv2{padding:9px 11px;border-radius:9px;background:rgba(74,222,128,.15);border:1px solid rgba(74,222,128,.5);font-size:12.5px;color:#dcfce7;line-height:1.5;}" +
+      ".v14-pk-game-nav{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;}" +
+      ".v18-hs-wrap{background:linear-gradient(180deg,#162544,#0f1b33);border:2px solid #60a5fa;border-radius:14px;padding:16px;margin-bottom:12px;color:#f8fafc;}" +
+      ".v18-hs-step{background:rgba(30,41,59,.88);border:1.5px solid rgba(125,211,252,.45);border-radius:12px;padding:14px;margin-bottom:12px;}" +
+      ".v18-hs-step-title{display:flex;align-items:center;gap:8px;font-size:14.5px;font-weight:800;color:#fef08a;margin-bottom:10px;}" +
+      ".v18-hs-step-badge{display:inline-flex;align-items:center;justify-content:center;padding:2px 9px;border-radius:999px;background:#0284c7;color:#fff;font-size:11.5px;font-weight:900;}" +
+      ".v18-hs-modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;}" +
+      ".v18-hs-mode-btn{padding:11px 12px;border-radius:10px;border:2px solid #475569;background:#1e293b;color:#e2e8f0;font-size:13.5px;font-weight:800;cursor:pointer;text-align:left;line-height:1.35;transition:all .15s;}" +
+      ".v18-hs-mode-btn small{display:block;font-size:11.5px;font-weight:600;color:#cbd5e1;margin-top:2px;}" +
+      ".v18-hs-mode-btn.active{background:linear-gradient(135deg,#0284c7,#2563eb);border-color:#fde047;color:#fff;box-shadow:0 0 0 2px rgba(250,204,21,.32);}" +
+      ".v18-hs-mode-btn.active small{color:#e0f2fe;}" +
+      ".v18-hs-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;}" +
+      ".v18-hs-lbl{display:block;font-size:12.5px;font-weight:800;color:#bae6fd;margin-bottom:4px;}" +
+      ".v18-hs-field{width:100%;box-sizing:border-box;padding:9px 11px;border-radius:8px;border:2px solid #64748b;background:#f8fafc;color:#0f172a;font-size:14.5px;font-weight:600;min-height:42px;}" +
+      ".v18-hs-field:focus{border-color:#0284c7;outline:none;box-shadow:0 0 0 3px rgba(56,189,248,.35);}" +
+      ".v18-hs-textarea{width:100%;box-sizing:border-box;padding:11px 13px;border-radius:10px;border:2px solid #64748b;background:#f8fafc;color:#0f172a;font-size:15px;line-height:1.6;resize:vertical;}" +
+      ".v18-hs-textarea:focus{border-color:#0284c7;outline:none;box-shadow:0 0 0 3px rgba(56,189,248,.35);}" +
+      ".v18-hs-drop{padding:12px;border-radius:10px;border:2px dashed #38bdf8;background:rgba(14,165,233,.14);}" +
+      ".v18-hs-auto-box{margin-top:8px;padding:9px 11px;border-radius:9px;background:rgba(20,83,45,.62);border:1.5px solid #4ade80;color:#dcfce7;font-size:12.5px;line-height:1.55;}" +
+      ".v18-hs-submit-btn{padding:12px 22px;border-radius:10px;border:2px solid #fde047;background:linear-gradient(135deg,#0284c7,#16a34a);color:#fff;font-size:15.5px;font-weight:900;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,.35);}" +
+      ".v18-hs-submit-btn:hover{filter:brightness(1.08);}";
+    (document.head || document.documentElement || document.body).appendChild(st);
+  }
+
+  function applyActiveTheme() {
+    if (!modalEl) return;
+    var box = modalEl.querySelector(".v14-pk-box");
+    if (!box) return;
+    var th = PARK_THEMES.find(function (x) { return x.id === parkData.activeTheme; }) || PARK_THEMES[0];
+    box.style.background = th.bg;
+  }
+
+  function refreshHeader() {
+    if (!modalEl) return;
+    var ptEl = modalEl.querySelector("#v14-pk-hdr-pt");
+    var lvEl = modalEl.querySelector("#v14-pk-hdr-lv");
+    if (ptEl) ptEl.textContent = "⭐ " + parkData.points.toLocaleString() + " pt";
+    if (lvEl) lvEl.textContent = "パーク Lv." + getParkLevel() + " (" + getCurrentArea().name + ")";
+  }
+
+  function renderNoteTab(container) {
+    var iq = SL.V14StudyInquiry100;
+    var defaultGrade = profileCache.grade || (iq ? iq.gradeNumToLabel(iq.parseGradeNum("")) : "小5");
+    var connected = iq && iq.isSheetConnected();
+    var giftNames = { hintTicket: "ひらめきヒント券", starSeed: "星のお庭のたね", goldenBadge: "星王のあかし" };
+    var subjects = (iq && iq.SUBJECTS) ? iq.SUBJECTS : ["国語", "算数・数学", "理科", "社会", "英語・外国語", "情報・総合・その他"];
+    var curSubj = noteDraft.subject || subjects[0];
+
+    var classOpts = ['<option value="">クラスを選択（任意）</option>'];
+    for (var ci = 1; ci <= 12; ci++) {
+      var cl = ci + "組";
+      classOpts.push('<option value="' + cl + '"' + (profileCache.cls === cl ? " selected" : "") + '>' + cl + '</option>');
+    }
+    var numOpts = ['<option value="">番号を選択（任意）</option>'];
+    for (var ni = 1; ni <= 45; ni++) {
+      var ns = String(ni);
+      numOpts.push('<option value="' + ns + '"' + (String(profileCache.num) === ns ? " selected" : "") + '>' + ns + '番</option>');
+    }
+
+    var showAttach = (noteSubmitMode === "attach" || noteSubmitMode === "both");
+    var showText = (noteSubmitMode === "text" || noteSubmitMode === "both");
+
+    function buildLoadedProfileSummary(att) {
+      if (!att || !att.profile) return "";
+      var p = att.profile;
+      var items = [];
+      if (p.grade) items.push("学年：" + p.grade);
+      if (p.cls) items.push("クラス：" + p.cls);
+      if (p.num) items.push("番号：" + p.num + "番");
+      if (p.name) items.push("氏名：" + p.name);
+      if (p.elemSchool) items.push("出身小学校：" + p.elemSchool);
+      if (p.jrHighSchool) items.push("出身中学校：" + p.jrHighSchool);
+      if (!items.length) return "";
+      return '<div class="v18-hs-auto-box">📄 <strong>添付資料から自動読み込みして反映しました：</strong><br>' + esc(items.join(" ／ ")) + '</div>';
+    }
+
+    var html =
+      '<div class="v18-hs-wrap">' +
+      '  <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;">' +
+      '    <strong style="font-size:17px;color:#fef08a;">📓 家庭学習ノート</strong>' +
+      '    <span class="v14-pk-pill" style="font-size:12px;">' + (connected ? "📊 スプレッドシート保存: ON" : "🔒 スプレッドシート未接続（記録は保存しません）") + '</span>' +
+      '  </div>' +
+
+      '  <div class="v18-hs-step">' +
+      '    <div class="v18-hs-step-title"><span class="v18-hs-step-badge">STEP 1</span> 提出方法を選ぶ</div>' +
+      '    <div class="v18-hs-modes">' +
+      '      <button type="button" id="v14-n-mode-attach" class="v18-hs-mode-btn ' + (noteSubmitMode === "attach" ? "active" : "") + '">📎 「添付資料」のみ提出（基本）<small>ノート写真・Word・PDF・テキストを添付して提出</small></button>' +
+      '      <button type="button" id="v14-n-mode-text" class="v18-hs-mode-btn ' + (noteSubmitMode === "text" ? "active" : "") + '">⌨️ 「入力」のみ提出<small>カメラや資料がなくてもPC・タブレット入力で提出</small></button>' +
+      '      <button type="button" id="v14-n-mode-both" class="v18-hs-mode-btn ' + (noteSubmitMode === "both" ? "active" : "") + '">📎＋⌨️ 「添付資料＋入力」を提出<small>資料添付と学習内容入力の両方をまとめて提出</small></button>' +
+      '    </div>' +
+      '  </div>' +
+
+      '  <div class="v18-hs-step">' +
+      '    <div class="v18-hs-step-title"><span class="v18-hs-step-badge">STEP 2</span> 基本情報（添付資料に書かれていれば自動反映されます）</div>' +
+      '    <div class="v18-hs-grid" style="margin-bottom:10px;">' +
+      '      <div><label class="v18-hs-lbl" for="v14-n-subj">教科</label><select id="v14-n-subj" class="v18-hs-field">' +
+      subjects.map(function (sb) { return '<option value="' + esc(sb) + '"' + (sb === curSubj ? " selected" : "") + '>' + esc(sb) + '</option>'; }).join("") +
+      '      </select></div>' +
+      '      <div><label class="v18-hs-lbl" for="v14-n-grade">学年（既習漢字に連動）</label><select id="v14-n-grade" class="v18-hs-field">' +
+      ["小1", "小2", "小3", "小4", "小5", "小6", "中1", "中2", "中3"].map(function (g) { return '<option value="' + g + '"' + (g === defaultGrade ? " selected" : "") + '>' + g + '</option>'; }).join("") +
+      '      </select></div>' +
+      '      <div><label class="v18-hs-lbl" for="v14-n-cls">クラス（1組〜12組）</label><select id="v14-n-cls" class="v18-hs-field">' + classOpts.join("") + '</select></div>' +
+      '      <div><label class="v18-hs-lbl" for="v14-n-num">番号（1〜45）</label><select id="v14-n-num" class="v18-hs-field">' + numOpts.join("") + '</select></div>' +
+      '    </div>' +
+      '    <div class="v18-hs-grid">' +
+      '      <div><label class="v18-hs-lbl" for="v14-n-name">氏名</label><input id="v14-n-name" class="v18-hs-field" value="' + esc(profileCache.name) + '" placeholder="例：星渡 太郎"></div>' +
+      '      <div><label class="v18-hs-lbl" for="v14-n-elem-school">出身小学校</label><input id="v14-n-elem-school" class="v18-hs-field" value="' + esc(profileCache.elemSchool) + '" placeholder="例：〇〇小学校"></div>' +
+      '      <div><label class="v18-hs-lbl" for="v14-n-jr-school">出身中学校</label><input id="v14-n-jr-school" class="v18-hs-field" value="' + esc(profileCache.jrHighSchool) + '" placeholder="例：△△中学校"></div>' +
+      '      <div><label class="v18-hs-lbl" for="v14-n-school">現在の学校名（任意）</label><input id="v14-n-school" class="v18-hs-field" value="' + esc(profileCache.school) + '" placeholder="例：〇〇中学校"></div>' +
+      '    </div>' +
+      '  </div>' +
+
+      '  <div class="v18-hs-step">' +
+      '    <div class="v18-hs-step-title"><span class="v18-hs-step-badge">STEP 3</span> ' +
+      (noteSubmitMode === "attach" ? "添付資料を選ぶ" : (noteSubmitMode === "text" ? "取り組んだ家庭学習の内容を入力する" : "添付資料を選び、家庭学習の内容を入力する")) +
+      '</div>' +
+      (showAttach
+        ? (
+          '    <div class="v18-hs-drop" style="' + (showText ? 'margin-bottom:12px;' : '') + '">' +
+          '      <label class="v18-hs-lbl" for="v14-n-file" style="color:#fef08a;">📎 添付資料（写真・Word .docx・Excel .xlsx・PowerPoint .pptx・テキスト・CSV・HTML・PDF）</label>' +
+          '      <input type="file" id="v14-n-file" accept="image/*,.txt,.csv,.tsv,.md,.json,.html,.htm,.xml,.docx,.xlsx,.pptx,.pdf" class="v18-hs-field" style="padding:7px;">' +
+          '      <div id="v14-n-imgstat" style="font-size:12.5px;color:#e0f2fe;margin-top:6px;line-height:1.5;">' +
+          (lastAttachment ? ("✅ 読み込み済み：" + esc(lastAttachment.metaText)) : "資料に「学年・クラス・番号・氏名・出身小学校・出身中学校」が書かれていると、自動で読み込んで上の欄に反映します（写真データは解析後すぐ破棄されます）。") +
+          '      </div>' +
+          '      <div id="v14-n-autoprof">' + buildLoadedProfileSummary(lastAttachment) + '</div>' +
+          '    </div>'
+        ) : "") +
+      (showText
+        ? (
+          '    <div>' +
+          '      <label class="v18-hs-lbl" for="v14-n-body" style="color:#fef08a;">⌨️ 今日取り組んだ家庭学習の内容（15文字以上）</label>' +
+          '      <textarea id="v14-n-body" rows="4" class="v18-hs-textarea" placeholder="例：数学の連立方程式を8問解いた。加減法と代入法を比べると、係数が1のときは代入法の方が速く解けると分かった。">' + esc(noteDraft.body) + '</textarea>' +
+          '      <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:8px;font-size:13px;color:#e2e8f0;">' +
+          '        <span>⏱ 学習時間：</span>' +
+          '        <select id="v14-n-mins" class="v18-hs-field" style="width:auto;min-height:34px;padding:4px 10px;font-size:13px;">' +
+          '          <option value="15"' + (noteDraft.mins === "15" ? " selected" : "") + '>約15分</option>' +
+          '          <option value="30"' + (noteDraft.mins === "30" ? " selected" : "") + '>約30分</option>' +
+          '          <option value="45"' + (noteDraft.mins === "45" ? " selected" : "") + '>約45分</option>' +
+          '          <option value="60"' + (noteDraft.mins === "60" ? " selected" : "") + '>60分以上</option>' +
+          '        </select>' +
+          '        <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" class="v14-n-tag" value="自分の言葉で要約"' + (noteDraft.tags.indexOf("自分の言葉で要約") >= 0 ? " checked" : "") + '> 自分の言葉で要約</label>' +
+          '        <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" class="v14-n-tag" value="例・式・図で整理"' + (noteDraft.tags.indexOf("例・式・図で整理") >= 0 ? " checked" : "") + '> 例・式・図で整理</label>' +
+          '        <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" class="v14-n-tag" value="まちがい直し"' + (noteDraft.tags.indexOf("まちがい直し") >= 0 ? " checked" : "") + '> まちがい直し</label>' +
+          '      </div>' +
+          '      <div id="v14-n-charstat" style="font-size:12.5px;color:#bae6fd;margin-top:5px;">入力文字数：' + noteDraft.body.trim().length + '文字（15文字以上から提出できます）</div>' +
+          '    </div>'
+        ) : "") +
+      '  </div>' +
+
+      '  <div class="v18-hs-step">' +
+      '    <div class="v18-hs-step-title"><span class="v18-hs-step-badge">STEP 4</span> 振り返り・次の一手</div>' +
+      '    <label class="v18-hs-lbl" for="v14-n-r">添付した資料（ノート写真など）に書いてある場合は空欄のままでOK！まだ書いていないときは、1文だけ書いてみると今日の学びがぐっと頭に残るよ</label>' +
+      (showAttach ? (
+        '    <label style="display:flex;align-items:center;gap:6px;margin:4px 0 8px;padding:7px 10px;border-radius:8px;background:rgba(56,189,248,.12);border:1px solid rgba(56,189,248,.35);font-size:12.5px;color:#e0f2fe;cursor:pointer;">' +
+        '      <input type="checkbox" id="v14-n-att-refl"' + (noteDraft.attHasRefl ? ' checked' : '') + '> 📎 添付した資料（写真・ファイル）の中に「振り返り・次の一手」を書いている（資料の内容をもとに評価します）' +
+        '    </label>'
+      ) : '') +
+      '    <textarea id="v14-n-r" rows="6" class="v18-hs-textarea" style="min-height:155px;" placeholder="資料に書いていないとき、書けそうなら1文からためしてみよう！ 例：最初は難しいと思ったけれど、図をかいて比べたら理由まで納得できた。次は別の解き方や似た問題にもチャレンジしてみたい！">' + esc(noteDraft.reflection) + '</textarea>' +
+      '    <div id="v14-n-rstat" style="font-size:12.5px;color:#bae6fd;margin-top:5px;">振り返り文字数：' + noteDraft.reflection.trim().length + '文字（資料に書いてある場合は資料をもとに評価／1文あると次の勉強やテスト前の見直しがぐっとラクになるよ！）</div>' +
+      '  </div>' +
+
+      '  <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">' +
+      '    <button type="button" id="v14-n-submit" class="v18-hs-submit-btn">✨ 家庭学習を提出して判定＆スターポイントをうけとる！</button>' +
+      '    <span id="v14-n-msg" style="font-size:13px;font-weight:700;color:#fca5a5;"></span>' +
+      '  </div>' +
+      '</div>';
+
+    function ensureP75PopupStyles() {
+      if (typeof document === "undefined" || !document.head) return;
+      var old = document.getElementById("v14-p75-popup-style");
+      if (old && old.getAttribute("data-ver") === "76") return;
+      if (old && old.parentNode) old.parentNode.removeChild(old);
+      var st = document.createElement("style");
+      st.id = "v14-p75-popup-style";
+      st.setAttribute("data-ver", "76");
+      st.textContent =
+        "#v14-p74-eval-popup{position:fixed !important;inset:0 !important;z-index:2147483600 !important;background:rgba(2,6,23,.92) !important;backdrop-filter:blur(5px);display:flex !important;align-items:center !important;justify-content:center !important;padding:8px !important;box-sizing:border-box !important;pointer-events:auto !important;}" +
+        "#v14-p74-eval-popup .v14-p75-panel{width:calc(100vw - 16px) !important;max-width:none !important;height:calc(100vh - 16px) !important;max-height:calc(100vh - 16px) !important;overflow:auto;background:linear-gradient(180deg,#0f172a,#1e293b);border:1.5px solid rgba(56,189,248,.68);border-radius:14px;padding:18px 22px;box-shadow:0 24px 64px rgba(0,0,0,.78);color:#f8fafc;box-sizing:border-box;font-family:'Hiragino Kaku Gothic ProN','Yu Gothic','Meiryo',sans-serif;}" +
+        "#v14-p74-eval-popup .v14-pk-ev-box,#v14-p75-inline-result-wrap .v14-pk-ev-box{background:rgba(15,23,42,.58);border:1px solid rgba(148,163,184,.38);border-radius:12px;padding:14px 16px;margin-top:6px;}" +
+        "#v14-p74-eval-popup .v14-pk-grid2,#v14-p75-inline-result-wrap .v14-pk-grid2{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-top:10px;}" +
+        "@media (max-width:1360px){#v14-p74-eval-popup .v14-pk-grid2,#v14-p75-inline-result-wrap .v14-pk-grid2{grid-template-columns:repeat(auto-fit,minmax(290px,1fr));}}" +
+        "#v14-p74-eval-popup .v14-pk-bar-bg,#v14-p75-inline-result-wrap .v14-pk-bar-bg{height:8px;background:rgba(148,163,184,.25);border-radius:999px;overflow:hidden;margin-top:6px;}" +
+        "#v14-p74-eval-popup .v14-pk-bar-fg,#v14-p75-inline-result-wrap .v14-pk-bar-fg{height:100%;background:linear-gradient(90deg,#38bdf8,#34d399);border-radius:999px;}" +
+        "#v14-p74-eval-popup .v14-pk-btn{cursor:pointer;border-radius:8px;border:1px solid rgba(125,211,252,.55);background:rgba(30,41,59,.92);color:#f8fafc;font-weight:700;}" +
+        "#v14-p74-eval-popup .v14-pk-btn:hover{filter:brightness(1.12);}" +
+        "#v14-p74-eval-popup .v14-pk-pill{display:inline-block;padding:3px 10px;border-radius:999px;background:rgba(56,189,248,.18);border:1px solid rgba(56,189,248,.4);font-size:13.5px;color:#e0f2fe;}" +
+        "#v14-p74-eval-popup .v14-pk-adv-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-top:12px;}" +
+        "#v14-p74-eval-popup .v14-pk-adv1,#v14-p74-eval-popup .v14-pk-adv2{padding:12px;border-radius:10px;background:rgba(15,23,42,.75);border:1px solid rgba(148,163,184,.35);line-height:1.6;font-size:14.5px !important;}" +
+        "#v14-p74-eval-popup .v18-p38-ribbon,#v14-p75-inline-result-wrap .v18-p38-ribbon{font-size:14px !important;}" +
+        "#v14-p74-eval-popup .v18-p38-action-grid,#v14-p75-inline-result-wrap .v18-p38-action-grid{font-size:14.5px !important;line-height:1.6 !important;}" +
+        "#v14-p74-eval-popup .v18-p38-action-grid *,#v14-p75-inline-result-wrap .v18-p38-action-grid *{font-size:max(14px,1em);}" +
+        "#v14-p74-eval-popup .v18-p38-teacher-bar,#v14-p75-inline-result-wrap .v18-p38-teacher-bar{font-size:13.5px !important;}";
+      document.head.appendChild(st);
+    }
+
+    function fmtP74DateTime(d) {
+      var dt = d instanceof Date ? d : new Date();
+      var y = dt.getFullYear();
+      var mo = ("0" + (dt.getMonth() + 1)).slice(-2);
+      var da = ("0" + dt.getDate()).slice(-2);
+      var hh = ("0" + dt.getHours()).slice(-2);
+      var mm = ("0" + dt.getMinutes()).slice(-2);
+      return y + "年" + mo + "月" + da + "日 " + hh + ":" + mm;
+    }
+
+    function buildP74MetaFields(r) {
+      var m = (r && r._p74Meta) || {};
+      var authorParts = [];
+      if (m.school) authorParts.push(m.school);
+      var classTag = [m.grade || r.gradeLabel || "", m.cls || "", m.num ? (m.num + "番") : ""].filter(Boolean).join(" ");
+      if (classTag) authorParts.push(classTag);
+      authorParts.push(m.name ? m.name : "氏名未入力");
+      var originSchools = [];
+      if (m.elemSchool) originSchools.push("出身小：" + m.elemSchool);
+      if (m.jrHighSchool) originSchools.push("出身中：" + m.jrHighSchool);
+      var authorText = authorParts.join(" ／ ") + (originSchools.length ? ("（" + originSchools.join("・") + "）") : "");
+
+      var studyParts = [];
+      studyParts.push("教科：" + (m.subject || r.subject || "未設定"));
+      if (m.submitModeLabel) studyParts.push("提出：" + m.submitModeLabel);
+      if (m.studyMinutes > 0) studyParts.push("学習時間：約" + m.studyMinutes + "分");
+      if (Array.isArray(m.effortTags) && m.effortTags.length) studyParts.push("工夫：" + m.effortTags.join("・"));
+      if (m.attachedFileName) studyParts.push("添付：" + m.attachedFileName + (m.attachedMeta ? ("（" + m.attachedMeta + "）") : ""));
+      var headLine = studyParts.join(" ／ ");
+      var detailLines = [];
+      if (m.bodySummary) detailLines.push("学習内容：" + m.bodySummary);
+      if (m.reflSummary) detailLines.push("振り返り：" + m.reflSummary);
+      var overviewText = headLine + (detailLines.length ? ("\n" + detailLines.join(" ／ ")) : "");
+
+      return {
+        createdAt: m.createdAt || fmtP74DateTime(new Date()),
+        printedAt: m.printedAt || "未印刷（印刷時に日時が入ります）",
+        authorText: authorText,
+        hasName: !!m.name,
+        overviewText: overviewText
+      };
+    }
+
+    function buildMetaCardHtml(meta, idPrefix) {
+      return '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:8px 16px;margin-bottom:12px;padding:12px 14px;border-radius:10px;background:rgba(15,23,42,.78);border:1px solid rgba(148,163,184,.36);font-size:14.5px;line-height:1.6;">' +
+        '<div><span style="color:#7dd3fc;font-weight:800;">🗓 作成日時：</span><span>' + esc(meta.createdAt) + '</span></div>' +
+        '<div><span style="color:#7dd3fc;font-weight:800;">🖨 印刷日時：</span><span class="v14-p75-printed-at" id="' + idPrefix + '-printed-at">' + esc(meta.printedAt) + '</span></div>' +
+        '<div style="grid-column:1 / -1;display:flex;flex-wrap:wrap;align-items:center;gap:10px;">' +
+          '<span style="color:#7dd3fc;font-weight:800;">👤 作成者：</span>' +
+          '<span class="v14-p75-author-text" id="' + idPrefix + '-author-text">' + esc(meta.authorText) + '</span>' +
+          (!meta.hasName
+            ? '<input class="v14-p75-name-quick" id="' + idPrefix + '-name-quick" type="text" placeholder="印刷用に氏名を入力（任意）" style="padding:4px 10px;border-radius:6px;border:1px solid rgba(125,211,252,.55);background:rgba(15,23,42,.92);color:#f8fafc;font-size:14px;width:230px;">'
+            : '') +
+        '</div>' +
+        '<div style="grid-column:1 / -1;white-space:pre-line;"><span style="color:#7dd3fc;font-weight:800;">📝 家庭学習の内容（概要）：</span>' + esc(meta.overviewText) + '</div>' +
+      '</div>';
+    }
+
+    function syncAllMetaDisplays(r) {
+      if (typeof document === "undefined") return;
+      var meta = buildP74MetaFields(r);
+      var pNodes = document.querySelectorAll(".v14-p75-printed-at");
+      for (var i = 0; i < pNodes.length; i++) pNodes[i].textContent = meta.printedAt;
+      var aNodes = document.querySelectorAll(".v14-p75-author-text");
+      for (var j = 0; j < aNodes.length; j++) aNodes[j].textContent = meta.authorText;
+    }
+
+    function buildEvalResultBoxHtml(r, opts) {
+      var o = opts || {};
+      var gBadges = Object.keys(r.gifts || {}).map(function (k) {
+        return '<span class="v14-pk-pill">🎁 ' + esc(iq.toGradeReadableText(giftNames[k] || k, r.gradeNum)) + ' ×' + r.gifts[k] + '</span>';
+      }).join(" ");
+      var tPoints = iq.toGradeReadableText("獲得ポイント", r.gradeNum);
+      var tEv = iq.toGradeReadableText("このランクになった具体的な根拠", r.gradeNum);
+      var tAdv1 = iq.toGradeReadableText("もっとこうすればよい", r.gradeNum);
+      var tAdv2 = iq.toGradeReadableText("次はこんなことにチャレンジしよう", r.gradeNum);
+
+      var conv = (typeof window !== "undefined" && typeof window.__SL_TO_5DOMAIN_EVIDENCE__ === "function")
+        ? window.__SL_TO_5DOMAIN_EVIDENCE__
+        : null;
+      var items = conv ? conv(r) : (r.evidenceItems || []);
+
+      var extraBtns = o.inline
+        ? ('<button type="button" id="v14-p74-reopen-btn" class="v14-pk-btn" style="padding:7px 14px;font-size:14px;font-weight:800;">📋 ポップアップで開く</button>' +
+           '<button type="button" id="v14-p75-inline-print-btn" class="v14-pk-btn" style="padding:7px 14px;font-size:14px;font-weight:800;background:linear-gradient(135deg,#0284c7,#0369a1);border-color:#7dd3fc;">🖨️ 印刷する（A4）</button>')
+        : '';
+
+      return '<div class="v14-pk-ev-box">' +
+        '  <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">' +
+        '    <div style="font-size:22px;font-weight:900;color:#fef08a;line-height:1.35;">🌟 ランク ' + r.rank + ' ／ 100（ステージ ' + r.stageNo + '：' + esc(r.stageTitleDisplay) + ' Lv.' + r.stageLv + '）</div>' +
+        '    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">' +
+        '      <span style="font-size:18px;font-weight:800;color:#4ade80;">⭐ ' + esc(tPoints) + '：＋' + r.points + ' pt ' + gBadges + '</span>' +
+        '      <button type="button" class="v14-pk-btn v14-n-speak-res-btn" style="padding:7px 14px;font-size:14px;">🔊 評価を読み上げる</button>' +
+        extraBtns +
+        '    </div>' +
+        '  </div>' +
+        '  <div style="font-size:15.5px;font-weight:800;color:#bae6fd;margin:12px 0 8px;"><div>【' + esc(tEv) + '】</div>' + (r.domain5Total != null ? ('<div style="font-size:14.5px;color:#fde68a;font-weight:700;margin-top:3px;">5領域合計 ' + r.domain5Total + ' / 5000 ÷ 50 ＝ ランク ' + r.rank + ' / 100</div>') : '') + '</div>' +
+        '  <div class="v14-pk-grid2">' +
+        items.map(function (ev) {
+          var maxSc = Number(ev.maxScore || 1000);
+          var pct = Math.max(0, Math.min(100, Math.round((Number(ev.score || 0) / maxSc) * 100)));
+          var domainGuideHtml = (!ev.reflGuide && ev.domainGuide && ev.domainGuide.example)
+            ? ('<div style="margin-top:9px;padding:8px 10px;border-radius:8px;background:rgba(56,189,248,.13);border:1px solid rgba(56,189,248,.36);font-size:13.8px;color:#e0f2fe;line-height:1.6;">' +
+                 '<div style="font-weight:800;color:#7dd3fc;font-size:14px;">✏️ 今日の学習ならこう書けるよ</div>' +
+                 '<div style="margin-top:3px;">' + esc(ev.domainGuide.example) + '</div>' +
+               '</div>')
+            : '';
+          return '<div style="background:rgba(15,23,42,.8);border:1px solid rgba(148,163,184,.38);border-radius:10px;padding:12px 13px;">' +
+            '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;font-size:15.5px;font-weight:800;"><span style="min-width:0;line-height:1.35;">' + esc(ev.area) + '</span><span style="white-space:nowrap;flex-shrink:0;">' + ev.score + ' / ' + maxSc + '</span></div>' +
+            '<div class="v14-pk-bar-bg"><div class="v14-pk-bar-fg" style="width:' + pct + '%;"></div></div>' +
+            (ev.criterionBody && ev.nextStepBody
+            ? ('<div style="margin-top:8px;"><span style="display:inline-block;padding:2px 10px;border-radius:999px;background:rgba(56,189,248,.2);border:1px solid rgba(56,189,248,.5);color:#bae6fd;font-size:13.5px;font-weight:800;">' + esc(ev.stepCode || ("Lv." + ev.score + " / " + maxSc)) + '</span></div>' +
+               '<div style="font-size:15px;color:#f8fafc;margin-top:7px;line-height:1.6;font-weight:700;">' + esc(ev.criterionBody) + '</div>' +
+               (ev.reflGuide
+                 ? ('<div style="font-size:14px;color:#cbd5e1;margin-top:7px;line-height:1.6;">' + esc(ev.reflGuide.invite) + '</div>' +
+                    '<div style="margin-top:9px;padding:8px 10px;border-radius:8px;background:rgba(56,189,248,.13);border:1px solid rgba(56,189,248,.36);font-size:13.8px;color:#e0f2fe;line-height:1.6;">' +
+                      '<div style="font-weight:800;color:#7dd3fc;font-size:14px;">✏️ 今日の学習ならこう書けるよ</div>' +
+                      '<div style="margin-top:3px;">' + esc(ev.reflGuide.example) + '</div>' +
+                    '</div>' +
+                    '<div style="margin-top:9px;padding:8px 10px;border-radius:8px;background:rgba(52,211,153,.12);border:1px solid rgba(52,211,153,.36);font-size:13.8px;color:#d1fae5;line-height:1.6;">' +
+                      '<div style="font-weight:800;color:#6ee7b7;font-size:14px;">✨ ふり返りを書くとこんなプラス！</div>' +
+                      '<div style="margin-top:3px;">' + esc(ev.reflGuide.benefit) + '</div>' +
+                    '</div>')
+                 : (((Array.isArray(ev.goodEvidences) && ev.goodEvidences.length) || (Array.isArray(ev.reflEvidences) && ev.reflEvidences.length))
+                     ? ('<div style="margin-top:9px;padding:8px 10px;border-radius:8px;background:rgba(52,211,153,.12);border:1px solid rgba(52,211,153,.38);font-size:13.8px;color:#d1fae5;line-height:1.6;">' +
+                          '<div style="font-weight:800;color:#6ee7b7;font-size:14px;margin-bottom:5px;">👍 よかったところ（記述のこんきょ）</div>' +
+                          ((Array.isArray(ev.goodEvidences) && ev.goodEvidences.length) ? ev.goodEvidences : ev.reflEvidences).map(function (item) {
+                            return '<div style="margin-top:6px;">' +
+                              '<div style="border-left:3px solid #34d399;padding:4px 8px;background:rgba(15,23,42,.42);border-radius:0 6px 6px 0;color:#f8fafc;font-size:13.5px;line-height:1.55;">' +
+                                (item.sourceLabel ? ('<span style="display:inline-block;margin-right:6px;padding:1px 6px;border-radius:4px;background:rgba(56,189,248,.24);color:#bae6fd;font-size:12px;font-weight:800;">' + esc(item.sourceLabel) + '</span>') : '') +
+                                '「' + esc(item.quote) + '」' +
+                              '</div>' +
+                              '<div style="margin-top:4px;color:#d1fae5;font-size:13.8px;">' + esc(item.comment) + '</div>' +
+                            '</div>';
+                          }).join('') +
+                        '</div>')
+                     : (ev.obs ? ('<div style="font-size:14px;color:#cbd5e1;margin-top:7px;line-height:1.6;">' + esc(ev.obs) + '</div>') : ''))) +
+               domainGuideHtml +
+               '<div style="font-size:14px;color:#fde68a;margin-top:10px;padding-top:8px;border-top:1px dashed rgba(148,163,184,.35);line-height:1.55;">' +
+                 '<div style="font-weight:800;">▶ ' + esc(ev.nextStepLabel || "つぎの＋1点") + '</div>' +
+                 '<div style="margin-top:3px;">' + esc(ev.nextStepBody) + '</div>' +
+               '</div>')
+            : ('<div style="font-size:14.5px;color:#f1f5f9;margin-top:7px;line-height:1.6;white-space:pre-line;">' + esc(ev.text) + '</div>')) + '</div>';
+        }).join("") +
+        '  </div>' +
+        '  <div class="v14-pk-adv-grid">' +
+        '    <div class="v14-pk-adv1" style="font-size:14.5px;">🔧 <strong>' + esc(tAdv1) + '：</strong><br>' + esc(r.improveAdvice) + '</div>' +
+        '    <div class="v14-pk-adv2" style="font-size:14.5px;">🚀 <strong>' + esc(tAdv2) + '：</strong><br>' + esc(r.challengeAdvice) + '</div>' +
+        '  </div>' +
+        '  <div style="margin-top:10px;font-size:13.5px;color:#cbd5e1;">' +
+        (r._sheetSaved ? "📊 Googleスプレッドシートへテキスト評価記録を保存しました（写真データは破棄済み）。" : "🔒 Googleスプレッドシート未接続のため、学習記録は保存されていません（スターポイントはパークで使えます）。") +
+        '  </div>' +
+        '</div>';
+    }
+
+    function enhancePopupResultBox(evBox, r) {
+      if (!evBox || !r) return;
+      var proUi = null;
+      if (SL) {
+        var keys = Object.keys(SL);
+        for (var i = 0; i < keys.length; i++) {
+          var mod = SL[keys[i]];
+          if (mod && typeof mod.enhanceResultBox === "function") { proUi = mod; break; }
+        }
+      }
+      if (proUi) {
+        try { proUi.enhanceResultBox(evBox, r); } catch (_) {}
+      }
+    }
+
+    function buildPrintableEvalHtml(r, liveEvBox) {
+      var meta = buildP74MetaFields(r);
+      var conv = (typeof window !== "undefined" && typeof window.__SL_TO_5DOMAIN_EVIDENCE__ === "function")
+        ? window.__SL_TO_5DOMAIN_EVIDENCE__
+        : null;
+      var items = conv ? conv(r) : (r.evidenceItems || []);
+      var tAdv1 = iq.toGradeReadableText("もっとこうすればよい", r.gradeNum);
+      var tAdv2 = iq.toGradeReadableText("次はこんなことにチャレンジしよう", r.gradeNum);
+
+      var oneLineHint = r.scaffoldTemplate || "";
+      var questionSeed = r.nextQuestionSeed || r.questionSeed || "";
+      if (liveEvBox) {
+        var hintEl = liveEvBox.querySelector(".v18-rp-copy-src, .v18-rp-hint-text");
+        if (hintEl && hintEl.textContent) oneLineHint = hintEl.textContent.trim();
+        var seedEl = liveEvBox.querySelector(".v18-rp-seed-text");
+        if (seedEl && seedEl.textContent) questionSeed = seedEl.textContent.trim();
+      }
+      if (!oneLineHint && r.improveAdvice) oneLineHint = r.improveAdvice;
+      if (!questionSeed && r.challengeAdvice) questionSeed = r.challengeAdvice;
+
+      var cardsHtml = items.map(function (ev) {
+        var maxSc = Number(ev.maxScore || 1000);
+        var pct = Math.max(0, Math.min(100, Math.round((Number(ev.score || 0) / maxSc) * 100)));
+        var evs = (Array.isArray(ev.goodEvidences) && ev.goodEvidences.length)
+          ? ev.goodEvidences
+          : (Array.isArray(ev.reflEvidences) ? ev.reflEvidences : []);
+        var bodyParts = [];
+        if (ev.criterionBody) {
+          bodyParts.push('<div class="p-crit">' + esc(ev.criterionBody) + '</div>');
+        }
+        if (ev.reflGuide) {
+          bodyParts.push('<div class="p-note">' + esc(ev.reflGuide.invite) + '</div>');
+          bodyParts.push('<div class="p-box p-blue"><div class="p-box-t">✏️ 今日の学習ならこう書けるよ</div><div>' + esc(ev.reflGuide.example) + '</div></div>');
+          bodyParts.push('<div class="p-box p-green"><div class="p-box-t">✨ ふり返りを書くとこんなプラス！</div><div>' + esc(ev.reflGuide.benefit) + '</div></div>');
+        } else {
+          if (evs.length) {
+            bodyParts.push('<div class="p-box p-green"><div class="p-box-t">👍 よかったところ（記述のこんきょ）</div>' +
+              evs.map(function (it) {
+                return '<div class="p-quote">' + (it.sourceLabel ? ('<b>[' + esc(it.sourceLabel) + ']</b> ') : '') + '「' + esc(it.quote) + '」</div><div class="p-qcom">' + esc(it.comment) + '</div>';
+              }).join("") + '</div>');
+          } else if (ev.obs) {
+            bodyParts.push('<div class="p-note">' + esc(ev.obs) + '</div>');
+          }
+          if (ev.domainGuide && ev.domainGuide.example) {
+            bodyParts.push('<div class="p-box p-blue"><div class="p-box-t">✏️ 今日の学習ならこう書けるよ</div><div>' + esc(ev.domainGuide.example) + '</div></div>');
+          }
+        }
+        if (ev.nextStepBody) {
+          bodyParts.push('<div class="p-next"><b>▶ ' + esc(ev.nextStepLabel || "つぎの＋1点") + '</b><div>' + esc(ev.nextStepBody) + '</div></div>');
+        }
+        return '<div class="p-card">' +
+          '<div class="p-card-hd"><span>' + esc(ev.area) + '</span><span>' + ev.score + ' / ' + maxSc + '</span></div>' +
+          '<div class="p-bar"><div class="p-bar-in" style="width:' + pct + '%;"></div></div>' +
+          '<div class="p-lv">' + esc(ev.stepCode || ("Lv." + ev.score + " / " + maxSc)) + '</div>' +
+          bodyParts.join("") +
+        '</div>';
+      }).join("");
+
+      var printCss =
+        '@page{size:A4 landscape;margin:7mm;}' +
+        'body{font-family:"Hiragino Kaku Gothic ProN","Yu Gothic","Meiryo",sans-serif;color:#0f172a;background:#fff;margin:0;padding:4px;font-size:9.4px;line-height:1.35;-webkit-print-color-adjust:exact;print-color-adjust:exact;}' +
+        '.p-head{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #1e3a8a;padding-bottom:4px;margin-bottom:6px;}' +
+        '.p-title{font-size:14.5px;font-weight:900;color:#1e3a8a;}' +
+        '.p-rank{font-size:13px;font-weight:900;color:#b45309;}' +
+        '.p-meta{width:100%;border-collapse:collapse;margin-bottom:6px;font-size:9.2px;}' +
+        '.p-meta th,.p-meta td{border:1px solid #cbd5e1;padding:3px 6px;text-align:left;vertical-align:top;}' +
+        '.p-meta th{background:#f1f5f9;color:#1e293b;width:12%;white-space:nowrap;font-weight:800;}' +
+        '.p-meta td{white-space:pre-line;}' +
+        '.p-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-bottom:6px;}' +
+        '.p-card{border:1px solid #94a3b8;border-radius:5px;padding:5px;background:#fff;break-inside:avoid;}' +
+        '.p-card-hd{display:flex;justify-content:space-between;gap:3px;font-weight:800;font-size:9.3px;color:#0f172a;}' +
+        '.p-bar{height:4px;background:#e2e8f0;border-radius:999px;overflow:hidden;margin:3px 0;}' +
+        '.p-bar-in{height:100%;background:#0284c7;}' +
+        '.p-lv{display:inline-block;padding:1px 5px;border-radius:999px;background:#e0f2fe;border:1px solid #7dd3fc;color:#0369a1;font-weight:800;font-size:8.6px;margin-bottom:3px;}' +
+        '.p-crit{font-weight:700;font-size:9.2px;margin-bottom:3px;}' +
+        '.p-note{color:#334155;font-size:8.6px;margin-bottom:3px;}' +
+        '.p-box{border-radius:4px;padding:3px 4px;margin-top:3px;font-size:8.4px;line-height:1.32;}' +
+        '.p-blue{background:#f0f9ff;border:1px solid #7dd3fc;color:#0c4a6e;}' +
+        '.p-green{background:#ecfdf5;border:1px solid #6ee7b7;color:#064e3b;}' +
+        '.p-box-t{font-weight:800;margin-bottom:1.5px;}' +
+        '.p-quote{border-left:2px solid #10b981;padding-left:4px;margin:1.5px 0;background:#fff;font-size:8.3px;}' +
+        '.p-qcom{margin-bottom:1.5px;}' +
+        '.p-next{margin-top:4px;padding-top:3px;border-top:1px dashed #94a3b8;font-size:8.5px;color:#92400e;}' +
+        '.p-foot{display:grid;grid-template-columns:1fr 1fr;gap:6px;}' +
+        '.p-adv{border:1px solid #cbd5e1;border-radius:5px;padding:5px 7px;background:#f8fafc;font-size:9.2px;}';
+
+      return '<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><title>家庭学習 評価結果シート</title><style>' + printCss + '</style></head><body>' +
+        '<div class="p-head">' +
+          '<div><div class="p-title">📓 家庭学習 評価結果シート</div><div style="font-size:10px;color:#475569;">5領域合計 ' + (r.domain5Total != null ? r.domain5Total : "-") + ' / 5000 ÷ 50 ＝ ランク ' + r.rank + ' / 100（到達度：' + esc(r.attainmentLevel || "L1") + '）</div></div>' +
+          '<div class="p-rank">🌟 ランク ' + r.rank + ' ／ 100（ステージ ' + r.stageNo + '：' + esc(r.stageTitleDisplay) + ' Lv.' + r.stageLv + '）</div>' +
+        '</div>' +
+        '<table class="p-meta">' +
+          '<tr><th>作成日時</th><td>' + esc(meta.createdAt) + '</td><th>印刷日時</th><td>' + esc(meta.printedAt) + '</td></tr>' +
+          '<tr><th>作成者</th><td colspan="3">' + esc(meta.authorText) + '</td></tr>' +
+          '<tr><th>家庭学習の内容<br>（概要）</th><td colspan="3">' + esc(meta.overviewText) + '</td></tr>' +
+        '</table>' +
+        '<div class="p-grid">' + cardsHtml + '</div>' +
+        '<div class="p-foot">' +
+          '<div class="p-adv"><b>✏️ ' + esc(tAdv1) + '・1行ヒント：</b><br>' + esc(oneLineHint) + '</div>' +
+          '<div class="p-adv"><b>🌱 ' + esc(tAdv2) + '・問いの種：</b><br>' + esc(questionSeed) + '</div>' +
+        '</div>' +
+      '<' + '/body><' + '/html>';
+    }
+
+    function printEvalResultSheet(r, liveEvBox) {
+      if (!r || typeof document === "undefined") return;
+      if (!r._p74Meta) r._p74Meta = {};
+      r._p74Meta.printedAt = fmtP74DateTime(new Date());
+      syncAllMetaDisplays(r);
+
+      var printHtml = buildPrintableEvalHtml(r, liveEvBox);
+
+      // 1) ポップアップブロックの影響を受けない隠しiframe同期印刷を最優先
+      try {
+        var prevFrame = document.getElementById("v14-p75-print-iframe");
+        if (prevFrame && prevFrame.parentNode) prevFrame.parentNode.removeChild(prevFrame);
+        var iframe = document.createElement("iframe");
+        iframe.id = "v14-p75-print-iframe";
+        iframe.setAttribute("aria-hidden", "true");
+        iframe.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;opacity:0;pointer-events:none;";
+        document.body.appendChild(iframe);
+        var idoc = iframe.contentDocument || (iframe.contentWindow && iframe.contentWindow.document);
+        if (idoc && iframe.contentWindow && typeof iframe.contentWindow.print === "function") {
+          idoc.open();
+          idoc.write(printHtml);
+          idoc.close();
+          try { iframe.contentWindow.focus(); } catch (_) {}
+          iframe.contentWindow.print();
+          setTimeout(function () {
+            if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+          }, 60000);
+          return;
+        }
+        if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+      } catch (_) {}
+
+      // 2) 別窓印刷フォールバック
+      var win = null;
+      try { win = window.open("", "_blank", "width=1120,height=780"); } catch (_) {}
+      if (win && win.document) {
+        win.document.open();
+        win.document.write(printHtml);
+        win.document.close();
+        try { win.focus(); } catch (_) {}
+        try { win.print(); } catch (_) {}
+        return;
+      }
+
+      // 3) 同一ウィンドウ印刷フォールバック（スタイル込み）
+      var oldStyle = document.getElementById("v14-p74-print-fb-style");
+      var oldArea = document.getElementById("v14-p74-print-fb-area");
+      if (oldStyle && oldStyle.parentNode) oldStyle.parentNode.removeChild(oldStyle);
+      if (oldArea && oldArea.parentNode) oldArea.parentNode.removeChild(oldArea);
+      var st = document.createElement("style");
+      st.id = "v14-p74-print-fb-style";
+      var styleMatch = printHtml.match(/<style>([\s\S]*?)<\/style>/);
+      st.textContent = (styleMatch ? styleMatch[1] : "") +
+        "@media print{body>*:not(#v14-p74-print-fb-area){display:none !important;}#v14-p74-print-fb-area{display:block !important;position:static !important;width:100% !important;background:#fff !important;color:#000 !important;}}@media screen{#v14-p74-print-fb-area{display:none;}}";
+      var dv = document.createElement("div");
+      dv.id = "v14-p74-print-fb-area";
+      var bodyStart = printHtml.indexOf("<body>");
+      var bodyEnd = printHtml.indexOf("<" + "/body>");
+      dv.innerHTML = (bodyStart >= 0 && bodyEnd > bodyStart) ? printHtml.slice(bodyStart + 6, bodyEnd) : printHtml;
+      document.head.appendChild(st);
+      document.body.appendChild(dv);
+      try { window.print(); } catch (_) {}
+      setTimeout(function () {
+        if (st.parentNode) st.parentNode.removeChild(st);
+        if (dv.parentNode) dv.parentNode.removeChild(dv);
+      }, 2000);
+    }
+
+    function openEvalResultPopup(r) {
+      if (!r || typeof document === "undefined" || !document.body) return;
+      ensureP75PopupStyles();
+      var prev = document.getElementById("v14-p74-eval-popup");
+      if (prev && prev.parentNode) prev.parentNode.removeChild(prev);
+
+      var meta = buildP74MetaFields(r);
+      var ov = document.createElement("div");
+      ov.id = "v14-p74-eval-popup";
+      ov.setAttribute("role", "dialog");
+      ov.setAttribute("aria-modal", "true");
+
+      var panel = document.createElement("div");
+      panel.className = "v14-p75-panel";
+
+      panel.innerHTML =
+        '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding-bottom:12px;border-bottom:1px solid rgba(148,163,184,.35);margin-bottom:12px;">' +
+          '<div style="font-size:20px;font-weight:900;color:#fef08a;">📋 家庭学習 評価結果レポート</div>' +
+          '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">' +
+            '<button type="button" id="v14-p74-print-btn" class="v14-pk-btn" style="padding:8px 18px;font-size:15px;font-weight:800;background:linear-gradient(135deg,#0284c7,#0369a1);border-color:#7dd3fc;">🖨️ 印刷する（A4）</button>' +
+            '<button type="button" id="v14-p74-close-btn" class="v14-pk-btn" style="padding:8px 16px;font-size:15px;font-weight:800;background:rgba(51,65,85,.92);border-color:rgba(148,163,184,.55);">✕ 閉じる</button>' +
+          '</div>' +
+        '</div>' +
+        buildMetaCardHtml(meta, "v14-p74") +
+        '<div id="v14-p74-popup-body">' + buildEvalResultBoxHtml(r, { inline: false }) + '</div>';
+
+      ov.appendChild(panel);
+      document.body.appendChild(ov);
+
+      var evBoxEl = panel.querySelector(".v14-pk-ev-box");
+      enhancePopupResultBox(evBoxEl, r);
+
+      function stopTtsSafe() {
+        try {
+          if (SL.V18UniversalTTS && typeof SL.V18UniversalTTS.stop === "function") SL.V18UniversalTTS.stop();
+          if (typeof window !== "undefined" && window.speechSynthesis && typeof window.speechSynthesis.cancel === "function") {
+            window.speechSynthesis.cancel();
+          }
+        } catch (_) {}
+      }
+
+      function closePopup() {
+        stopTtsSafe();
+        document.removeEventListener("keydown", onKeyDown, true);
+        if (ov.parentNode) ov.parentNode.removeChild(ov);
+      }
+
+      function onKeyDown(e) {
+        if (e && e.key === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+          closePopup();
+        }
+      }
+      document.addEventListener("keydown", onKeyDown, true);
+
+      ov.addEventListener("click", function (e) {
+        if (e.target === ov) closePopup();
+      });
+
+      var closeBtn = panel.querySelector("#v14-p74-close-btn");
+      if (closeBtn) closeBtn.addEventListener("click", closePopup);
+
+      var quickName = panel.querySelector("#v14-p74-name-quick");
+      if (quickName) {
+        quickName.addEventListener("input", function () {
+          if (!r._p74Meta) r._p74Meta = {};
+          r._p74Meta.name = quickName.value.trim();
+          profileCache.name = r._p74Meta.name;
+          var inlQuick = document.getElementById("v14-p75-inline-name-quick");
+          if (inlQuick && inlQuick.value !== quickName.value) inlQuick.value = quickName.value;
+          syncAllMetaDisplays(r);
+        });
+      }
+
+      var printBtn = panel.querySelector("#v14-p74-print-btn");
+      if (printBtn) {
+        printBtn.addEventListener("click", function (e) {
+          if (e && typeof e.stopPropagation === "function") e.stopPropagation();
+          printEvalResultSheet(r, evBoxEl);
+        });
+      }
+
+      var speakBtnInPopup = panel.querySelector(".v14-n-speak-res-btn");
+      if (speakBtnInPopup) {
+        speakBtnInPopup.addEventListener("click", function () {
+          if (SL.V18UniversalTTS && SL.V18UniversalTTS.speakStudyEvaluation) {
+            SL.V18UniversalTTS.speakStudyEvaluation(r);
+          }
+        });
+      }
+    }
+
+    if (lastNoticeResult) {
+      ensureP75PopupStyles();
+      var rLast = lastNoticeResult;
+      var mLast = buildP74MetaFields(rLast);
+      html +=
+        '<div id="v14-p75-inline-result-wrap" style="margin-top:12px;">' +
+        buildMetaCardHtml(mLast, "v14-p75-inline") +
+        buildEvalResultBoxHtml(rLast, { inline: true }) +
+        '</div>';
+    }
+
+    container.innerHTML = html;
+
+    if (lastNoticeResult) {
+      var inlineWrap = container.querySelector("#v14-p75-inline-result-wrap");
+      var inlineEvBox = inlineWrap ? inlineWrap.querySelector(".v14-pk-ev-box") : null;
+      enhancePopupResultBox(inlineEvBox, lastNoticeResult);
+
+      var reopenBtn = container.querySelector("#v14-p74-reopen-btn");
+      if (reopenBtn) {
+        reopenBtn.addEventListener("click", function (e) {
+          if (e && typeof e.stopPropagation === "function") e.stopPropagation();
+          openEvalResultPopup(lastNoticeResult);
+        });
+      }
+      var inlinePrintBtn = container.querySelector("#v14-p75-inline-print-btn");
+      if (inlinePrintBtn) {
+        inlinePrintBtn.addEventListener("click", function (e) {
+          if (e && typeof e.stopPropagation === "function") e.stopPropagation();
+          printEvalResultSheet(lastNoticeResult, inlineEvBox);
+        });
+      }
+      var inlineSpeakBtn = inlineWrap ? inlineWrap.querySelector(".v14-n-speak-res-btn") : null;
+      if (inlineSpeakBtn) {
+        inlineSpeakBtn.addEventListener("click", function () {
+          if (SL.V18UniversalTTS && SL.V18UniversalTTS.speakStudyEvaluation) {
+            SL.V18UniversalTTS.speakStudyEvaluation(lastNoticeResult);
+          }
+        });
+      }
+      var inlineQuickName = container.querySelector("#v14-p75-inline-name-quick");
+      if (inlineQuickName) {
+        inlineQuickName.addEventListener("input", function () {
+          if (!lastNoticeResult._p74Meta) lastNoticeResult._p74Meta = {};
+          lastNoticeResult._p74Meta.name = inlineQuickName.value.trim();
+          profileCache.name = lastNoticeResult._p74Meta.name;
+          syncAllMetaDisplays(lastNoticeResult);
+        });
+      }
+    }
+
+    var subjEl = container.querySelector("#v14-n-subj");
+    var gradeEl = container.querySelector("#v14-n-grade");
+    var clsEl = container.querySelector("#v14-n-cls");
+    var numEl = container.querySelector("#v14-n-num");
+    var nameEl = container.querySelector("#v14-n-name");
+    var elemEl = container.querySelector("#v14-n-elem-school");
+    var jrEl = container.querySelector("#v14-n-jr-school");
+    var schoolEl = container.querySelector("#v14-n-school");
+    var bodyEl = container.querySelector("#v14-n-body");
+    var minsEl = container.querySelector("#v14-n-mins");
+    var reflEl = container.querySelector("#v14-n-r");
+    var fileInp = container.querySelector("#v14-n-file");
+    var statEl = container.querySelector("#v14-n-imgstat");
+    var autoProfEl = container.querySelector("#v14-n-autoprof");
+    var msgEl = container.querySelector("#v14-n-msg");
+
+    function snapshotFormToDraft() {
+      if (subjEl) noteDraft.subject = subjEl.value;
+      if (gradeEl) profileCache.grade = gradeEl.value;
+      if (clsEl) profileCache.cls = clsEl.value;
+      if (numEl) profileCache.num = numEl.value;
+      if (nameEl) profileCache.name = (nameEl.value || "").trim();
+      if (elemEl) profileCache.elemSchool = (elemEl.value || "").trim();
+      if (jrEl) profileCache.jrHighSchool = (jrEl.value || "").trim();
+      if (schoolEl) profileCache.school = (schoolEl.value || "").trim();
+      if (bodyEl) noteDraft.body = bodyEl.value || "";
+      if (minsEl) noteDraft.mins = minsEl.value || "30";
+      if (reflEl) noteDraft.reflection = reflEl.value || "";
+      if (showText) {
+        var ts = [];
+        container.querySelectorAll(".v14-n-tag:checked").forEach(function (ck) { ts.push(ck.value); });
+        noteDraft.tags = ts;
+      }
+    }
+
+    function applyExtractedProfile(prof) {
+      if (!prof) return;
+      if (prof.grade && gradeEl) { gradeEl.value = prof.grade; profileCache.grade = prof.grade; }
+      if (prof.cls && clsEl) { clsEl.value = prof.cls; profileCache.cls = prof.cls; }
+      if (prof.num && numEl) { numEl.value = prof.num; profileCache.num = prof.num; }
+      if (prof.name && nameEl) { nameEl.value = prof.name; profileCache.name = prof.name; }
+      if (prof.elemSchool && elemEl) { elemEl.value = prof.elemSchool; profileCache.elemSchool = prof.elemSchool; }
+      if (prof.jrHighSchool && jrEl) { jrEl.value = prof.jrHighSchool; profileCache.jrHighSchool = prof.jrHighSchool; }
+    }
+
+    var btnAttach = container.querySelector("#v14-n-mode-attach");
+    var btnText = container.querySelector("#v14-n-mode-text");
+    var btnBoth = container.querySelector("#v14-n-mode-both");
+    if (btnAttach) btnAttach.addEventListener("click", function () { snapshotFormToDraft(); noteSubmitMode = "attach"; playSE("cursor"); renderNoteTab(container); });
+    if (btnText) btnText.addEventListener("click", function () { snapshotFormToDraft(); noteSubmitMode = "text"; playSE("cursor"); renderNoteTab(container); });
+    if (btnBoth) btnBoth.addEventListener("click", function () { snapshotFormToDraft(); noteSubmitMode = "both"; playSE("cursor"); renderNoteTab(container); });
+
+    var charStatEl = container.querySelector("#v14-n-charstat");
+    if (bodyEl && charStatEl) {
+      bodyEl.addEventListener("input", function () {
+        noteDraft.body = bodyEl.value || "";
+        var len = noteDraft.body.trim().length;
+        charStatEl.textContent = "入力文字数：" + len + "文字" + (len >= 15 ? " ✅ 提出できます！" : "（15文字以上から提出できます）");
+      });
+    }
+    var rStatEl = container.querySelector("#v14-n-rstat");
+    if (reflEl && rStatEl) {
+      reflEl.addEventListener("input", function () {
+        noteDraft.reflection = reflEl.value || "";
+        rStatEl.textContent = "振り返り文字数：" + noteDraft.reflection.trim().length + "文字（具体的に書くほど探究ランクが上がります！）";
+      });
+    }
+
+    if (fileInp) {
+      fileInp.addEventListener("change", function () {
+        var f = fileInp.files && fileInp.files[0];
+        if (!f) { lastMetrics = null; lastAttachment = null; if (autoProfEl) autoProfEl.innerHTML = ""; return; }
+        if (statEl) statEl.textContent = "添付資料を解析中…（個人情報の自動読み込み・内容確認を行っています）";
+        var analyzer = (iq && typeof iq.analyzeAttachedFile === "function") ? iq.analyzeAttachedFile : iq.analyzeImageFile;
+        analyzer(f).then(function (att) {
+          if (att && att.imageMetrics) {
+            lastAttachment = att;
+            lastMetrics = att.imageMetrics;
+          } else {
+            lastAttachment = { kind: "image", fileName: f.name || "", extractedText: "", profile: {}, imageMetrics: att, hash: att.hash, metaText: att.metaText };
+            lastMetrics = att;
+          }
+          applyExtractedProfile(lastAttachment.profile);
+          if (statEl) statEl.textContent = "✅ 解析完了：" + lastAttachment.metaText + (lastMetrics && lastMetrics.isBlank ? " ⚠内容が少なめです" : "");
+          if (autoProfEl) autoProfEl.innerHTML = buildLoadedProfileSummary(lastAttachment);
+          if (msgEl) msgEl.textContent = "";
+          if (SL.V18UniversalTTS && SL.V18UniversalTTS.speak) {
+            var p = lastAttachment.profile || {};
+            var loadedCnt = [p.grade, p.cls, p.num, p.name, p.elemSchool, p.jrHighSchool].filter(Boolean).length;
+            SL.V18UniversalTTS.speak("添付資料を読み込みました。" + (loadedCnt ? "資料内の基本情報を自動で反映しました。" : ""), { kind: "study_attach" });
+          }
+        }).catch(function (err) {
+          lastMetrics = null;
+          lastAttachment = null;
+          if (statEl) statEl.textContent = "⚠ " + (err && err.message ? err.message : "添付資料の解析に失敗しました");
+          if (autoProfEl) autoProfEl.innerHTML = "";
+        });
+      });
+    }
+
+    var speakResBtn = container.querySelector("#v14-n-speak-res");
+    if (speakResBtn && lastNoticeResult) {
+      speakResBtn.addEventListener("click", function () {
+        if (SL.V18UniversalTTS && SL.V18UniversalTTS.speakStudyEvaluation) {
+          SL.V18UniversalTTS.speakStudyEvaluation(lastNoticeResult);
+        }
+      });
+    }
+
+    var subBtn = container.querySelector("#v14-n-submit");
+    if (subBtn) {
+      subBtn.addEventListener("click", function () {
+        snapshotFormToDraft();
+        var rVal = (noteDraft.reflection || "").trim();
+        var bodyVal = showText ? (noteDraft.body || "").trim() : "";
+
+        if ((noteSubmitMode === "attach" || noteSubmitMode === "both") && !lastMetrics) {
+          if (msgEl) msgEl.textContent = "先に STEP 3 で添付資料を選んでください。（資料がない場合は上の「⌨️ 入力のみ提出」を選べます）";
+          playSE("wrong");
+          return;
+        }
+        if ((noteSubmitMode === "attach" || noteSubmitMode === "both") && lastMetrics && iq.isDuplicateInSession(lastMetrics.hash)) {
+          if (msgEl) msgEl.textContent = "同じ添付資料はすでに提出済みです。別の資料で挑戦しよう！";
+          playSE("wrong");
+          return;
+        }
+        if (noteSubmitMode === "text" || noteSubmitMode === "both") {
+          var totalChars = (bodyVal + rVal).length;
+          if (bodyVal.length < 15 && totalChars < 20) {
+            if (msgEl) msgEl.textContent = "STEP 3 の家庭学習の内容を15文字以上入力してから提出ボタンを押してください。";
+            playSE("wrong");
+            return;
+          }
+        }
+
+        var attReflEl = document.getElementById("v14-n-att-refl");
+        if (attReflEl) noteDraft.attHasRefl = !!attReflEl.checked;
+        var res = iq.evaluateStudyNote({
+          submitMode: noteSubmitMode,
+          subject: subjEl ? subjEl.value : curSubj,
+          grade: gradeEl ? gradeEl.value : defaultGrade,
+          studyBody: bodyVal,
+          attachedText: (showAttach && lastAttachment && lastAttachment.extractedText) ? lastAttachment.extractedText : "",
+          attachmentKind: (showAttach && lastAttachment && lastAttachment.kind) ? lastAttachment.kind : "",
+          attachmentHasReflection: !!(showAttach && ((attReflEl && attReflEl.checked) || noteDraft.attHasRefl)),
+          studyMinutes: showText ? parseInt(noteDraft.mins || "30", 10) : 0,
+          effortTags: showText ? noteDraft.tags : [],
+          question: "",
+          discovery: "",
+          reflection: rVal,
+          imageMetrics: showAttach ? lastMetrics : null
+        });
+
+        if (noteSubmitMode === "text" && iq.isDuplicateInSession(res.hash)) {
+          if (msgEl) msgEl.textContent = "同じ学習内容はすでに提出済みです。別の学習内容を入力して挑戦しよう！";
+          playSE("wrong");
+          return;
+        }
+
+        iq.markSubmittedInSession(res.hash);
+        addPoints(res.points, { exp: Math.round(res.rank * 1.4), statKey: "noteCount", statInc: 1 });
+        if (res.rank > (parkData.stats.bestNoteRank || 0)) { parkData.stats.bestNoteRank = res.rank; saveParkData(); }
+        addGifts(res.gifts);
+        playSE("fanfare");
+
+        var today = new Date();
+        var ymd = today.getFullYear() + "-" + ("0" + (today.getMonth() + 1)).slice(-2) + "-" + ("0" + today.getDate()).slice(-2);
+        iq.sendRecordToSheetIfConnected({
+          date: ymd,
+          school: profileCache.school || "未設定",
+          elemSchool: profileCache.elemSchool || "",
+          jrHighSchool: profileCache.jrHighSchool || "",
+          grade: res.gradeLabel,
+          cls: profileCache.cls,
+          num: profileCache.num,
+          name: profileCache.name || "匿名",
+          submitMode: noteSubmitMode,
+          attachedFileName: (showAttach && lastAttachment) ? lastAttachment.fileName : "",
+          subject: res.subject,
+          content: res.contentCombined,
+          rank: res.rank,
+          stage: res.stageLabel,
+          points: res.points,
+          s1: res.scores.s1,
+          s2: res.scores.s2,
+          s3: res.scores.s3,
+          s4: res.scores.s4,
+          evidence: res.evidenceSummary,
+          imgMeta: res.imgMeta,
+          hash: res.hash
+        }).then(function (sRes) {
+          res._sheetSaved = !!(sRes && sRes.saved);
+          var submitModeLabel = noteSubmitMode === "attach"
+            ? "添付資料のみ"
+            : (noteSubmitMode === "text" ? "入力のみ" : "添付資料＋入力");
+          var rawBodyForSummary = bodyVal || ((showAttach && lastAttachment && lastAttachment.extractedText) ? lastAttachment.extractedText : "");
+          var cleanBodySum = String(rawBodyForSummary || "").replace(/\s+/g, " ").trim();
+          if (cleanBodySum.length > 90) cleanBodySum = cleanBodySum.slice(0, 89) + "…";
+          var cleanReflSum = String(rVal || "").replace(/\s+/g, " ").trim();
+          if (cleanReflSum.length > 70) cleanReflSum = cleanReflSum.slice(0, 69) + "…";
+          if (!cleanReflSum) {
+            cleanReflSum = (res.reflectionSource === "attachment_text" || res.reflectionSource === "attachment_photo")
+              ? "（添付資料内に記載）"
+              : "（未記入）";
+          }
+          res._p74Meta = {
+            createdAt: fmtP74DateTime(today),
+            printedAt: "",
+            school: profileCache.school || "",
+            elemSchool: profileCache.elemSchool || "",
+            jrHighSchool: profileCache.jrHighSchool || "",
+            grade: res.gradeLabel || profileCache.grade || "",
+            cls: profileCache.cls || "",
+            num: profileCache.num || "",
+            name: profileCache.name || "",
+            subject: res.subject || (subjEl ? subjEl.value : curSubj),
+            submitModeLabel: submitModeLabel,
+            studyMinutes: showText ? parseInt(noteDraft.mins || "30", 10) : 0,
+            effortTags: showText && Array.isArray(noteDraft.tags) ? noteDraft.tags.slice() : [],
+            attachedFileName: (showAttach && lastAttachment && lastAttachment.fileName) ? lastAttachment.fileName : "",
+            attachedMeta: (showAttach && lastAttachment && lastAttachment.metaText) ? lastAttachment.metaText : "",
+            bodySummary: cleanBodySum,
+            reflSummary: cleanReflSum
+          };
+          lastNoticeResult = res;
+          lastMetrics = null;
+          lastAttachment = null;
+          noteDraft.body = "";
+          noteDraft.reflection = "";
+          renderCurrentTab();
+          openEvalResultPopup(res);
+          if (SL.V18UniversalTTS && SL.V18UniversalTTS.speakStudyEvaluation) {
+            SL.V18UniversalTTS.speakStudyEvaluation(res);
+          }
+        });
+      });
+    }
+  }
+
+  function getGameCategory(id, g) {
+    if (g && g.cat) return g.cat;
+    if (id === "slide" || id === "lights" || id === "code" || id === "sudoku4" || id === "hanoi" || id === "maze") return "puzzle";
+    if (id === "math" || id === "clock" || id === "fraction" || id === "pattern") return "math";
+    if (id === "wordchain" || id === "kanjibuild" || id === "typing" || id === "daily") return "lang";
+    return "action";
+  }
+
+  function renderParkTab(container) {
+    try { if (SL.V17Park100 && SL.V17Park100.clearActiveTimers) SL.V17Park100.clearActiveTimers(); } catch (_) {}
+    var bonus = getTodayBonus(), season = getSeasonEvent();
+    var baseOrder = ["slide", "memory", "lights", "code", "simon", "math", "garden", "daily"];
+    var allKeys = baseOrder.filter(function (id) { return !!registeredGames[id]; });
+    Object.keys(registeredGames).forEach(function (id) { if (allKeys.indexOf(id) < 0) allKeys.push(id); });
+    var clearedMap = (parkData && parkData.stats && parkData.stats.clearedGames) || {};
+    var clearedCount = allKeys.filter(function (id) { return (clearedMap[id] || 0) > 0; }).length;
+    var kw = String(parkSearchKw || "").trim().toLowerCase();
+
+    var filtered = allKeys.filter(function (id) {
+      var g = registeredGames[id];
+      if (!g) return false;
+      if (parkCatFilter !== "all" && getGameCategory(id, g) !== parkCatFilter) return false;
+      if (parkOnlyUncleared && (clearedMap[id] || 0) > 0) return false;
+      if (kw) {
+        var hay = (String(g.name || "") + " " + String(g.desc || "") + " " + String(id)).toLowerCase();
+        if (hay.indexOf(kw) === -1) return false;
+      }
+      return true;
+    });
+    if (filtered.length && filtered.indexOf(currentGameId) < 0) currentGameId = filtered[0];
+
+    var countByCat = function (cid) {
+      return allKeys.filter(function (id) { return getGameCategory(id, registeredGames[id]) === cid; }).length;
+    };
+    var cats = [
+      { id: "all", label: "🎡 すべて(" + allKeys.length + ")" },
+      { id: "tv", label: "📺 TVクイズ風(" + countByCat("tv") + ")" },
+      { id: "tube", label: "🎬 動画企画風(" + countByCat("tube") + ")" },
+      { id: "net", label: "🌐 ネット思考(" + countByCat("net") + ")" },
+      { id: "arcade", label: "🕹️ アーケード(" + countByCat("arcade") + ")" },
+      { id: "puzzle", label: "🧩 パズル(" + countByCat("puzzle") + ")" },
+      { id: "math", label: "🔢 算数(" + countByCat("math") + ")" },
+      { id: "lang", label: "🔤 ことば(" + countByCat("lang") + ")" },
+      { id: "action", label: "✨ 感覚(" + countByCat("action") + ")" }
+    ];
+    var catHtml = '<div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:7px;">' + cats.map(function (c) {
+      return '<button type="button" class="v14-pk-tab ' + (parkCatFilter === c.id ? "active" : "") + '" style="font-size:11px;padding:4px 8px;" data-pcat="' + c.id + '">' + esc(c.label) + '</button>';
+    }).join("") + '</div>';
+
+    var toolRow =
+      '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:7px;">' +
+      '  <input type="text" id="v14-pk-search" class="v14-pk-input" style="flex:1 1 180px;max-width:280px;padding:5px 9px;font-size:12px;" placeholder="🔍 ゲーム名・キーワード検索…" value="' + esc(parkSearchKw) + '">' +
+      '  <button type="button" id="v14-pk-uncleared" class="v14-pk-tab ' + (parkOnlyUncleared ? "active" : "") + '" style="font-size:11.5px;padding:4px 9px;">' + (parkOnlyUncleared ? "⭐ 未クリアのみ:ON" : "⭐ 未クリアのみ") + '</button>' +
+      '  <button type="button" id="v14-pk-rand" class="v14-pk-btn" style="font-size:11.5px;padding:4px 10px;">🎲 おまかせ1種目</button>' +
+      '  <span class="v14-pk-pill">🏆 制覇 ' + clearedCount + ' / ' + allKeys.length + '種</span>' +
+      '</div>';
+
+    var navHtml = filtered.length
+      ? filtered.map(function (id) {
+          var g = registeredGames[id];
+          if (!g) return "";
+          var doneMark = (clearedMap[id] || 0) > 0 ? " ✅" : "";
+          return '<button type="button" class="v14-pk-tab ' + (currentGameId === id ? "active" : "") + '" style="font-size:11.5px;padding:4px 8px;" data-gid="' + id + '">' + esc(g.icon + " " + g.name + doneMark) + '</button>';
+        }).join("")
+      : '<div style="font-size:12px;color:#94a3b8;padding:6px;">条件に一致するミニゲームがありません。検索や絞込を解除してください。</div>';
+
+    var gf = parkData.gifts;
+    var bar =
+      '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;font-size:11.5px;">' +
+      '<span class="v14-pk-pill">' + esc(season.icon + " " + season.name) + '</span>' +
+      '<span class="v14-pk-pill">✨ ' + esc(bonus.title) + '</span>' +
+      '<span class="v14-pk-pill">🎁 ヒント券:' + (gf.hintTicket || 0) + ' ／ 星のたね:' + (gf.starSeed || 0) + ' ／ 星王のあかし:' + (gf.goldenBadge || 0) + '</span>' +
+      '</div>';
+
+    var _curGameObj = registeredGames[currentGameId];
+    var _pkPickerOpen = (typeof SL.V14StudyPark._pkPickerOpen === "boolean") ? SL.V14StudyPark._pkPickerOpen : false;
+    var _pkTopBar =
+      '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;padding:5px 10px;border-radius:9px;background:rgba(15,23,42,.9);border:1px solid rgba(56,189,248,.45);">' +
+      '  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+      '    <strong style="color:#fef08a;font-size:13.5px;">' + (_curGameObj ? esc(_curGameObj.icon + " " + _curGameObj.name) : "ミニゲーム広場") + '</strong>' +
+      '    <span class="v14-pk-pill">🏆 制覇 ' + clearedCount + ' / ' + allKeys.length + '種</span>' +
+      '  </div>' +
+      '  <button type="button" id="v14-pk-toggle-list" class="v14-pk-btn ' + (_pkPickerOpen ? 'sec' : '') + '" style="font-size:11.5px;padding:4px 10px;">' + (_pkPickerOpen ? '▲ いちらんをとじる' : '📋 ほかのゲームをえらぶ') + '</button>' +
+      '</div>';
+    var _pkPickerHtml =
+      '<div id="v14-pk-picker-wrap" style="display:' + (_pkPickerOpen ? 'block' : 'none') + ';margin-bottom:6px;">' +
+      bar + catHtml + toolRow +
+      '<div class="v14-pk-game-nav" style="max-height:160px;overflow-y:auto;padding:6px;border-radius:10px;background:rgba(2,6,23,0.45);border:1px solid rgba(148,163,184,0.22);">' + navHtml + '</div>' +
+      '</div>';
+    container.innerHTML = _pkTopBar + _pkPickerHtml + '<div id="v14-pk-game-stage"></div>';
+
+    container.querySelectorAll("[data-pcat]").forEach(function (b) {
+      b.addEventListener("click", function () { parkCatFilter = b.getAttribute("data-pcat"); playSE("cursor"); renderParkTab(container); });
+    });
+    var tglListBtn = container.querySelector("#v14-pk-toggle-list");
+    if (tglListBtn) tglListBtn.addEventListener("click", function () { SL.V14StudyPark._pkPickerOpen = !SL.V14StudyPark._pkPickerOpen; playSE("cursor"); renderParkTab(container); });
+    container.querySelectorAll("[data-gid]").forEach(function (b) {
+      b.addEventListener("click", function () { currentGameId = b.getAttribute("data-gid"); SL.V14StudyPark._pkPickerOpen = false; playSE("cursor"); renderParkTab(container); });
+    });
+    var sInp = container.querySelector("#v14-pk-search");
+    if (sInp) sInp.addEventListener("input", function () { parkSearchKw = sInp.value || ""; renderParkTab(container); });
+    var uncBtn = container.querySelector("#v14-pk-uncleared");
+    if (uncBtn) uncBtn.addEventListener("click", function () { parkOnlyUncleared = !parkOnlyUncleared; playSE("cursor"); renderParkTab(container); });
+    var rndBtn = container.querySelector("#v14-pk-rand");
+    if (rndBtn) rndBtn.addEventListener("click", function () {
+      var pool = filtered.length ? filtered : allKeys;
+      if (pool.length) { currentGameId = pool[Math.floor(Math.random() * pool.length)]; playSE("spark"); renderParkTab(container); }
+    });
+    var stage = container.querySelector("#v14-pk-game-stage");
+    var game = registeredGames[currentGameId];
+    if (game && typeof game.render === "function") game.render(stage, SL.V14StudyPark);
+    else stage.innerHTML = '<div class="v14-pk-card">ゲームを読み込み中です…</div>';
+  }
+
+  function renderPrizesTab(container) {
+    var prizes = buildPrizeCatalog();
+    var html = '<div class="v14-pk-card"><strong style="color:#fde047;">🎁 ごほうび交換所（RPG本編へ即時反映）</strong><div id="v14-pz-msg" style="font-size:12.5px;color:#4ade80;margin-top:4px;"></div><div class="v14-pk-grid2" style="margin-top:8px;">';
+    prizes.forEach(function (p, idx) {
+      var _isStudyKey = (p.kind === "study_key");
+      var _ownedKey = _isStudyKey && hasGameItem(p.itemName || p.name);
+      var _brd = _isStudyKey ? "rgba(250,204,21,.75)" : "#475569";
+      html += '<div style="background:rgba(30,41,59,.82);border:1px solid ' + _brd + ';border-radius:10px;padding:9px;display:flex;justify-content:space-between;align-items:center;gap:8px;">' +
+        '<div><div style="font-weight:700;font-size:13px;">' + esc(p.name) + '</div><div style="font-size:11.5px;color:#cbd5e1;">' + esc(p.desc) + '</div></div>' +
+        '<button type="button" class="v14-pk-btn' + (_ownedKey ? ' sec' : '') + '" data-pidx="' + idx + '"' + (_ownedKey ? ' disabled' : '') + '>' + (_ownedKey ? '✅ 所持済' : (p.cost + ' pt')) + '</button></div>';
+    });
+    html += '</div></div><div class="v14-pk-card"><strong style="color:#fde047;">🎨 パーク背景テーマ（全12種コレクション）</strong><div class="v14-pk-grid4" style="margin-top:8px;">';
+    PARK_THEMES.forEach(function (th, idx) {
+      var owned = !!parkData.ownedThemes[th.id], active = parkData.activeTheme === th.id;
+      html += '<div style="border-radius:10px;padding:9px;border:2px solid ' + (active ? "#38bdf8" : "#475569") + ';background:' + th.bg + ';">' +
+        '<div style="font-weight:700;font-size:12px;">' + esc(th.name) + '</div>' +
+        '<button type="button" class="v14-pk-btn ' + (owned ? "sec" : "") + '" style="margin-top:6px;width:100%;font-size:11.5px;" data-tidx="' + idx + '">' +
+        (active ? "使用中" : (owned ? "着せ替える" : (th.cost + " pt"))) + '</button></div>';
+    });
+    html += '</div></div>';
+    container.innerHTML = html;
+    var msgEl = container.querySelector("#v14-pz-msg");
+    container.querySelectorAll("[data-pidx]").forEach(function (b) {
+      b.addEventListener("click", function () { var r = exchangePrize(prizes[Number(b.getAttribute("data-pidx"))]); msgEl.style.color = r.ok ? "#4ade80" : "#fca5a5"; msgEl.textContent = r.msg; });
+    });
+    container.querySelectorAll("[data-tidx]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var r = exchangePrize(Object.assign({ kind: "theme" }, PARK_THEMES[Number(b.getAttribute("data-tidx"))]));
+        msgEl.style.color = r.ok ? "#4ade80" : "#fca5a5"; msgEl.textContent = r.msg;
+        if (r.ok) renderPrizesTab(container);
+      });
+    });
+  }
+
+  function renderAchTab(container) {
+    var unlocked = Object.keys(parkData.unlockedAch || {}).length, st = parkData.stats;
+    var html =
+      '<div class="v14-pk-card"><strong style="color:#fde047;">🏆 学習＆パーク実績（' + unlocked + ' / ' + ACHIEVEMENTS_100.length + ' 達成）</strong>' +
+      '<div class="v14-pk-grid4" style="margin-top:8px;font-size:12px;">' +
+      '<div>パークLv：<strong>Lv.' + getParkLevel() + ' / 20</strong></div>' +
+      '<div>最高ノートランク：<strong>Rank ' + (st.bestNoteRank || 0) + '</strong></div>' +
+      '<div>累計獲得スター：<strong>' + (st.totalEarned || 0).toLocaleString() + ' pt</strong></div>' +
+      '<div>デイリー最高：<strong>' + (st.dailyBestScore || 0) + ' 点</strong></div></div></div>' +
+      '<div class="v14-pk-card"><div class="v14-pk-grid4">';
+    ACHIEVEMENTS_100.forEach(function (a) {
+      var done = !!parkData.unlockedAch[a.id], cur = Number(st[a.key] || 0);
+      html += '<div style="padding:7px;border-radius:8px;border:1px solid ' + (done ? "#4ade80" : "#334155") + ';background:' + (done ? "rgba(74,222,128,.15)" : "rgba(15,23,42,.55)") + ';font-size:11.5px;">' +
+        '<div style="color:#93c5fd;font-size:10.5px;">#' + a.no + ' ' + esc(a.cat) + '</div>' +
+        '<div style="font-weight:700;">' + (done ? "🏆 " : "🔒 ") + esc(a.name) + '</div>' +
+        '<div style="color:#cbd5e1;">進捗: ' + Math.min(cur, a.target) + '/' + a.target + '（+' + a.reward + 'pt）</div></div>';
+    });
+    html += '</div></div>';
+    container.innerHTML = html;
+  }
+
+  function renderSheetTab(container) {
+    var iq = SL.V14StudyInquiry100;
+    var curUrl = iq ? iq.getSheetEndpoint() : "", connected = iq && iq.isSheetConnected();
+    container.innerHTML =
+      '<div class="v14-pk-card"><strong style="color:#fde047;">📊 Googleスプレッドシート連携設定（任意）</strong>' +
+      '<p style="font-size:12.5px;color:#cbd5e1;line-height:1.6;">スプレッドシートを作成して GAS ウェブアプリURLを登録するまでは、家庭学習の記録（年月日・学校名・氏名・内容・根拠など）は<strong>一切保存されません</strong>。<br>準備ができたら URL を貼り付けて保存してください。</p>' +
+      '<div style="margin:8px 0;">現在状態：<strong style="color:' + (connected ? "#4ade80" : "#fbbf24") + ';">' + (connected ? "接続済み（提出時に自動送信・保存）" : "未接続（学習記録の保存停止中）") + '</strong></div>' +
+      '<input id="v14-sh-url" class="v14-pk-input" value="' + esc(curUrl) + '" placeholder="https://script.google.com/macros/s/....../exec">' +
+      '<div style="display:flex;gap:8px;margin-top:8px;"><button type="button" id="v14-sh-save" class="v14-pk-btn">URLを保存して連携ON</button><button type="button" id="v14-sh-clear" class="v14-pk-btn sec">連携を解除（保存しない）</button></div>' +
+      '<div id="v14-sh-msg" style="font-size:12px;margin-top:8px;color:#93c5fd;"></div></div>';
+    var msg = container.querySelector("#v14-sh-msg");
+    container.querySelector("#v14-sh-save").addEventListener("click", function () {
+      var r = iq.setSheetEndpoint((container.querySelector("#v14-sh-url") ? container.querySelector("#v14-sh-url").value : ""));
+      msg.style.color = r.ok ? "#4ade80" : "#fca5a5"; msg.textContent = r.message;
+      if (r.ok) renderSheetTab(container);
+    });
+    container.querySelector("#v14-sh-clear").addEventListener("click", function () {
+      var r = iq.setSheetEndpoint(""); msg.style.color = "#fbbf24"; msg.textContent = r.message;
+      renderSheetTab(container);
+    });
+  }
+
+  function renderCurrentTab() {
+    if (!modalEl) return;
+    refreshHeader(); applyActiveTheme();
+    modalEl.querySelectorAll(".v14-pk-tabs .v14-pk-tab").forEach(function (b) { b.classList.toggle("active", b.getAttribute("data-tab") === currentTab); });
+    var body = modalEl.querySelector(".v14-pk-body");
+    if (!body) return;
+    if (currentTab === "note") renderNoteTab(body);
+    else if (currentTab === "park") renderParkTab(body);
+    else if (currentTab === "prizes") renderPrizesTab(body);
+    else if (currentTab === "ach") renderAchTab(body);
+    else if (currentTab === "megahub") {
+      if (SL.V17MegaHub && SL.V17MegaHub.renderInto) SL.V17MegaHub.renderInto(body, false);
+      else body.innerHTML = '<div class="v14-pk-card">大型学習ゲーム館を読み込み中です…</div>';
+    }
+    else if (currentTab === "synergy") {
+      if (SL.StudySynergy && SL.StudySynergy.renderInto) SL.StudySynergy.renderInto(body);
+      else body.innerHTML = '<div class="v14-pk-card">学び連動モジュールを読み込み中です…</div>';
+    }
+    else if (currentTab === "sheet") renderSheetTab(body);
+  }
+
+  function ensureModal() {
+    if (typeof document === "undefined" || !document.body) return null;
+    ensureStyles();
+    if (!modalEl) {
+      modalEl = document.createElement("div");
+      modalEl.id = MODAL_ID;
+      modalEl.innerHTML =
+        '<div class="v14-pk-box">' +
+        '  <div class="v14-pk-head">' +
+        '    <div><strong style="font-size:16px;color:#fef08a;">✨ ミニゲーム広場 ＆ 家庭学習ノート評価</strong> <span id="v14-pk-hdr-lv" class="v14-pk-pill"></span></div>' +
+        '    <div style="display:flex;align-items:center;gap:8px;"><span id="v14-pk-hdr-pt" style="font-size:15px;font-weight:800;color:#4ade80;"></span><button type="button" id="v14-pk-close" class="v14-pk-btn sec">✕ とじる</button></div>' +
+        '  </div>' +
+        '  <div class="v14-pk-tabs">' +
+        '    <button type="button" class="v14-pk-tab" data-tab="note">📓 家庭学習ノート</button>' +
+        '    <button type="button" class="v14-pk-tab" data-tab="park">🎡 ミニゲーム広場</button>' +
+        '    <button type="button" class="v14-pk-tab" data-tab="megahub">🎮 大型ゲーム館</button>' +
+        '    <button type="button" class="v14-pk-tab" data-tab="prizes">🎁 ごほうび交換＆テーマ</button>' +
+        '    <button type="button" class="v14-pk-tab" data-tab="ach">🏆 戦績＆100実績</button>' +
+        '    <button type="button" class="v14-pk-tab" data-tab="synergy">🌟 学び連動</button>' +
+        '    <button type="button" class="v14-pk-tab" data-tab="sheet">📊 シート連携設定</button>' +
+        '  </div>' +
+        '  <div class="v14-pk-body"></div>' +
+        '</div>';
+      document.body.appendChild(modalEl);
+      var _pkCl = modalEl.querySelector("#v14-pk-close"); if (_pkCl) _pkCl.addEventListener("click", close);
+      modalEl.querySelectorAll(".v14-pk-tabs .v14-pk-tab").forEach(function (b) {
+        b.addEventListener("click", function () { currentTab = b.getAttribute("data-tab"); playSE("cursor"); renderCurrentTab(); });
+      });
+    }
+    return modalEl;
+  }
+
+  function isBlockedByGame() {
+    try {
+      if (SL.V18FullscreenPro || SL.V18HomeStudyRestore) return false;
+      var bo = document.getElementById("battle-overlay");
+      if (bo && bo.classList && bo.classList.contains("open")) return true;
+    } catch (_) {}
+    return false;
+  }
+
+  function open(tab) {
+    if (isBlockedByGame()) return false;
+    loadParkData();
+    var m = ensureModal();
+    if (!m) return false;
+    if (tab) currentTab = tab;
+    parkData.seasonVisited[String(new Date().getMonth() + 1)] = true;
+    saveParkData();
+    m.classList.add("open");
+    renderCurrentTab();
+    return true;
+  }
+
+  function close() {
+    if (modalEl) modalEl.classList.remove("open");
+    try { if (SL.Engine && SL.Engine.clearAllInputs) SL.Engine.clearAllInputs(); } catch (_) {}
+  }
+
+  function mountLauncherButton() {
+    if (typeof document === "undefined" || !document.body || document.getElementById(BTN_ID)) return;
+    ensureStyles();
+    var btn = document.createElement("button");
+    btn.type = "button"; btn.id = BTN_ID; btn.innerHTML = "🎡 ミニゲーム広場";
+    btn.title = "ミニゲーム広場と家庭学習ノートを開きます";
+    btn.addEventListener("click", function () { open("park"); });
+    document.body.appendChild(btn);
+    function syncParkBtnVis() {
+      var b = document.getElementById(BTN_ID);
+      if (!b) return;
+      var inBattle = isBlockedByGame();
+      b.classList.toggle("v14-battle-hidden", inBattle);
+      b.classList.remove("v14-locked");
+    }
+    syncParkBtnVis();
+    var iv = setInterval(syncParkBtnVis, 250);
+    if (iv && iv.unref) iv.unref();
+  }
+
+  loadParkData();
+  if (typeof document !== "undefined") {
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mountLauncherButton);
+    else mountLauncherButton();
+  }
+
+  SL.V14StudyPark = {
+    _ver: 1,
+    ACHIEVEMENTS_100: ACHIEVEMENTS_100,
+    PARK_THEMES: PARK_THEMES,
+    PARK_AREAS: PARK_AREAS,
+    getData: function () { return parkData; },
+    saveData: saveParkData,
+    getParkLevel: getParkLevel,
+    getCurrentArea: getCurrentArea,
+    getTodayBonus: getTodayBonus,
+    getSeasonEvent: getSeasonEvent,
+    addPoints: addPoints,
+    spendPoints: spendPoints,
+    addGifts: addGifts,
+    consumeGift: consumeGift,
+    playSE: playSE,
+    esc: esc,
+    registerGame: registerGame,
+    getRegisteredGames: function () { return Object.keys(registeredGames); },
+    getGameCategory: getGameCategory,
+    buildPrizeCatalog: buildPrizeCatalog,
+    exchangePrize: exchangePrize,
+    open: open,
+    close: close
+  };
+  SL.V14Park = SL.V14StudyPark;
+})();
+/* V14_PARK_CORE_END */
