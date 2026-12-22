@@ -2169,3 +2169,39 @@
     tickInject: tickInject
   };
 })();
+
+
+
+/* v23-p132j-lite-css */
+(function(){
+  if (typeof document === "undefined" || document.getElementById("v23-p132l-style")) return;
+  var st = document.createElement("style");
+  st.id = "v23-p132l-style";
+  st.textContent = [
+    ".v14-p74-eval-popup,.v23-p131-multipage-report,.v23-p132-page-sheet{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important;transition:none!important;}",
+    ".v23-p132-page-sheet{content-visibility:auto;contain-intrinsic-size:560px;}",
+    "[data-v23-print-current],[data-v23-print-all]{background:#1d4ed8!important;border-color:#93c5fd!important;color:#fff!important;}",
+    "[data-v23-pdf-current],[data-v23-pdf-all],[data-v23-top-single-pdf]{background:#047857!important;border-color:#6ee7b7!important;color:#fff!important;}"
+  ].join("");
+  (document.head || document.documentElement).appendChild(st);
+})();
+/* v23-p132m-print-pdf-css */
+(function(){
+  if (typeof document === "undefined" || document.getElementById("v23-p132m-style")) return;
+  var st = document.createElement("style");
+  st.id = "v23-p132m-style";
+  st.textContent = [
+    "[data-sl-action=print],[data-v23-print-current],[data-v23-print-all],#v14-p74-print-btn,#v14-p75-inline-print-btn{background:#1d4ed8!important;border:2px solid #93c5fd!important;color:#fff!important;}",
+    "[data-sl-action=pdf],[data-v23-pdf-current],[data-v23-pdf-all],[data-v23-top-single-pdf],#v19-p127-pdf-btn{background:#047857!important;border:2px solid #6ee7b7!important;color:#fff!important;}",
+    "@media print{@page{size:A4 landscape;margin:3.5mm;}}"
+  ].join("");
+  (document.head || document.documentElement).appendChild(st);
+})();
+/* v23-p132n-cap3 */
+(function(){
+  if (typeof window === "undefined") return;
+  var v19 = window.SL && window.SL.V19HomeStudyPdfMultiGrowth;
+  if (v19 && v19.state && typeof v19.state.initialRenderLimit === "number") {
+    v19.state.initialRenderLimit = Math.min(v19.state.initialRenderLimit, 3);
+  }
+})();
