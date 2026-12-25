@@ -2,5 +2,5 @@
 
 - 公開URL: https://order-batch-worker.github.io/kateigakusyu/
 - 1ファイルオフライン版: https://order-batch-worker.github.io/kateigakusyu/kateigakusyu_offline.html
-- 同梱JS/パック数: 95 ファイル（RPG本編・ミニゲーム・アイランド・教員管理機能は完全除外）
-- 最終同期: 2026-12-25T13:20:23.172Z
+- 同梱JS/パック数: 96 ファイル（RPG本編・ミニゲーム・アイランド・教員管理機能は完全除外）
+- 最終同期: 2026-12-25T13:37:03.606Z
